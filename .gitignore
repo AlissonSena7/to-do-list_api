@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+dist/
+build/
+
+# Ambientes virtuais
+.venv/
+venv/
+ENV/
+
+# Testes e cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Banco de dados local e variáveis de ambiente
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# IDEs e Sistema Operacional
+.vscode/
+.idea/
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Ruff / Linter cache
+.ruff_cache/
