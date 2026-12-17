@@ -1,0 +1,89 @@
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class OrdenarPor(StrEnum):
+    """Campos permitidos para ordenação de tarefas."""
+
+    id = "id"
+    titulo = "titulo"
+    data_criacao = "data_criacao"
+    data_atualizacao = "data_atualizacao"
+
+
+class Ordem(StrEnum):
+    """Direções de ordenação permitidas."""
+
+    asc = "asc"
+    desc = "desc"
+
+
+def _normalizar_tags(tags: list[str]) -> list[str]:
+    """Remove espaços extras, ignora tags vazias e elimina duplicatas preservando a ordem."""
+    vistos: set[str] = set()
+    resultado: list[str] = []
+    for tag in tags:
+        limpa = tag.strip()
+        chave = limpa.lower()
+        if limpa and chave not in vistos:
+            vistos.add(chave)
+            resultado.append(limpa)
+    return resultado
+
+
+class TarefaBase(BaseModel):
+    """Campos compartilhados entre criação e atualização de tarefas."""
+
+    titulo: str = Field(..., min_length=1, max_length=255, description="Título da tarefa")
+    descricao: str = Field(default="", description="Descrição detalhada da tarefa")
+    tags: list[str] = Field(default_factory=list, description="Lista de tags da tarefa")
+
+    @field_validator("titulo")
+    @classmethod
+    def validar_titulo(cls, valor: str) -> str:
+        """Garante que o título não contenha apenas espaços em branco."""
+        limpo = valor.strip()
+        if not limpo:
+            raise ValueError("O título não pode ser vazio.")
+        return limpo
+
+    @field_validator("tags")
+    @classmethod
+    def validar_tags(cls, valor: list[str]) -> list[str]:
+        """Normaliza a lista de tags."""
+        return _normalizar_tags(valor)
+
+
+class TarefaCreate(TarefaBase):
+    """Payload para criação de uma nova tarefa."""
+
+
+class TarefaUpdate(TarefaBase):
+    """Payload para atualização completa de uma tarefa existente."""
+
+    concluida: bool = Field(..., description="Indica se a tarefa foi concluída")
+
+
+class TarefaResponse(BaseModel):
+    """Representação pública de uma tarefa retornada pela API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    titulo: str
+    descricao: str
+    concluida: bool
+    tags: list[str]
+    data_criacao: datetime
+    data_atualizacao: datetime
+
+
+class TarefaListResponse(BaseModel):
+    """Envelope paginado para listagem de tarefas."""
+
+    pagina: int
+    limite: int
+    total: int
+    tarefas: list[TarefaResponse]
