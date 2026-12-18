@@ -1,5 +1,7 @@
 from collections.abc import Generator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -20,3 +22,6 @@ def get_db() -> Generator[Session]:
     """Fornece uma sessão de banco de dados por requisição."""
     with Session(engine) as session:
         yield session
+
+
+type SessionDep = Annotated[Session, Depends(get_db)]

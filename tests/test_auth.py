@@ -7,7 +7,7 @@ from todo_list_api.models import Usuario
 
 def test_obter_token_com_credenciais_validas(client: TestClient, usuario: Usuario) -> None:
     response = client.post(
-        "/token",
+        "/auth/token",
         data={
             "username": usuario.email,
             "password": usuario.clean_password,  # type: ignore[attr-defined]
@@ -23,7 +23,7 @@ def test_obter_token_com_credenciais_validas(client: TestClient, usuario: Usuari
 
 def test_obter_token_com_email_inexistente_retorna_401(client: TestClient) -> None:
     response = client.post(
-        "/token",
+        "/auth/token",
         data={"username": "inexistente@example.com", "password": "qualquer_senha"},
     )
 
@@ -37,7 +37,7 @@ def test_obter_token_com_senha_incorreta_retorna_401(
     usuario: Usuario,
 ) -> None:
     response = client.post(
-        "/token",
+        "/auth/token",
         data={"username": usuario.email, "password": "senha_errada"},
     )
 

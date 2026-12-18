@@ -1,6 +1,7 @@
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import Any
 
 import pytest
@@ -18,7 +19,7 @@ from todo_list_api.security import get_password_hash
 DEFAULT_MOCK_TIME = datetime(2026, 9, 9, 8, 30, 0, tzinfo=UTC)
 
 
-@pytest.fixture()
+@pytest.fixture
 def session() -> Generator[Session]:
     """Cria um banco SQLite em memória isolado para cada teste."""
     engine = create_engine(
@@ -35,13 +36,13 @@ def session() -> Generator[Session]:
     engine.dispose()
 
 
-@pytest.fixture()
+@pytest.fixture
 def db_session(session: Session) -> Session:
     """Alias retrocompatível para a fixture `session`."""
     return session
 
 
-@pytest.fixture()
+@pytest.fixture
 def client(session: Session) -> Generator[TestClient]:
     """Retorna um TestClient com a dependência `get_db` sobrescrita."""
 
@@ -75,13 +76,13 @@ def _mock_db_time(
         event.remove(model, "before_insert", fake_time_hook)
 
 
-@pytest.fixture()
+@pytest.fixture
 def mock_db_time() -> Callable[..., AbstractContextManager[datetime]]:
     """Fornece o gerenciador de contexto `_mock_db_time` como fixture."""
     return _mock_db_time
 
 
-@pytest.fixture()
+@pytest.fixture
 def usuario(session: Session) -> Usuario:
     """Cria e persiste um usuário padrão para testes de autenticação/autorização."""
     senha_plana = "senha_segura_123"
@@ -97,7 +98,7 @@ def usuario(session: Session) -> Usuario:
     return novo_usuario
 
 
-@pytest.fixture()
+@pytest.fixture
 def outro_usuario(session: Session) -> Usuario:
     """Cria e persiste um segundo usuário para testes de permissão e conflito."""
     senha_plana = "outra_senha_456"
@@ -113,15 +114,15 @@ def outro_usuario(session: Session) -> Usuario:
     return segundo_usuario
 
 
-@pytest.fixture()
+@pytest.fixture
 def token(client: TestClient, usuario: Usuario) -> str:
-    """Autentica o usuário padrão via `POST /token` e retorna o JWT."""
+    """Autentica o usuário padrão via `POST /auth/token` e retorna o JWT."""
     response = client.post(
-        "/token",
+        "/auth/token",
         data={
             "username": usuario.email,
             "password": usuario.clean_password,  # type: ignore[attr-defined]
         },
     )
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
     return response.json()["access_token"]

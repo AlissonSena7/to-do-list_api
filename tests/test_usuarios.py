@@ -7,7 +7,7 @@ from todo_list_api.models import Usuario
 
 def test_criar_usuario_e_nao_expoe_senha_hash(client: TestClient) -> None:
     response = client.post(
-        "/usuarios",
+        "/usuarios/",
         json={
             "nome": "Carla Dias",
             "email": "carla@example.com",
@@ -31,7 +31,7 @@ def test_criar_usuario_email_duplicado_retorna_409(
     usuario: Usuario,
 ) -> None:
     response = client.post(
-        "/usuarios",
+        "/usuarios/",
         json={
             "nome": "Outra Alice",
             "email": usuario.email,
@@ -45,7 +45,7 @@ def test_criar_usuario_email_duplicado_retorna_409(
 
 def test_criar_usuario_nome_vazio_retorna_422(client: TestClient) -> None:
     response = client.post(
-        "/usuarios",
+        "/usuarios/",
         json={
             "nome": "   ",
             "email": "vazio@example.com",
@@ -61,13 +61,19 @@ def test_listar_usuarios_sem_expor_senha_hash(
     usuario: Usuario,
     outro_usuario: Usuario,
 ) -> None:
-    response = client.get("/usuarios", params={"skip": 0, "limit": 10})
+    expected_total = 2
+    response = client.get("/usuarios/", params={"pagina": 1, "limite": 10})
 
     assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert len(body) == 2
+    assert len(body) == expected_total
     assert [u["email"] for u in body] == [usuario.email, outro_usuario.email]
     assert all("senha_hash" not in u for u in body)
+
+
+def test_listar_usuarios_parametro_extra_retorna_422(client: TestClient) -> None:
+    response = client.get("/usuarios/", params={"parametro_desconhecido": "valor"})
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_atualizar_proprio_usuario_re_hasheia_senha(
@@ -93,7 +99,7 @@ def test_atualizar_proprio_usuario_re_hasheia_senha(
     assert "senha_hash" not in body
 
     login_novo = client.post(
-        "/token",
+        "/auth/token",
         data={"username": "alice.nova@example.com", "password": "nova_senha_789"},
     )
     assert login_novo.status_code == HTTPStatus.OK

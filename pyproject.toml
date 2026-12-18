@@ -47,7 +47,8 @@ line-length = 100
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+preview = true
+select = ["I", "F", "E", "W", "PL", "PT", "FAST"]
 
 [tool.taskipy.tasks]
 lint = "ruff check src tests scripts migrations/env.py"

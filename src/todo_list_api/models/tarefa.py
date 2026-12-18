@@ -22,9 +22,7 @@ class Tarefa(Base):
     """Modelo ORM que representa uma tarefa na tabela `tarefas`."""
 
     __tablename__ = "tarefas"
-    __table_args__ = (
-        CheckConstraint("length(trim(titulo)) >= 1", name="titulo_nao_vazio"),
-    )
+    __table_args__ = (CheckConstraint("length(trim(titulo)) >= 1", name="titulo_nao_vazio"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, init=False)
     titulo: Mapped[str] = mapped_column(String(100), nullable=False, index=True)

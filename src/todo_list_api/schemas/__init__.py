@@ -1,4 +1,6 @@
 from todo_list_api.schemas.tarefa import (
+    FiltroPagina,
+    FiltroTarefa,
     Mensagem,
     Ordem,
     OrdenarPor,
@@ -15,6 +17,8 @@ from todo_list_api.schemas.usuario import (
 )
 
 __all__ = [
+    "FiltroPagina",
+    "FiltroTarefa",
     "Mensagem",
     "Ordem",
     "OrdenarPor",

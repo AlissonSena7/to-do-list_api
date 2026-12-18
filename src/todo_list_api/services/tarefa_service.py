@@ -1,13 +1,12 @@
-from datetime import date
+from http import HTTPStatus
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from todo_list_api.models.tarefa import Tarefa
 from todo_list_api.repositories.tarefa_repository import TarefaRepository
 from todo_list_api.schemas.tarefa import (
-    Ordem,
-    OrdenarPor,
+    FiltroTarefa,
     TarefaCreate,
     TarefaListResponse,
     TarefaResponse,
@@ -29,7 +28,7 @@ class TarefaService:
         tarefa = TarefaRepository.buscar_por_id(db, tarefa_id)
         if tarefa is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=HTTPStatus.NOT_FOUND,
                 detail=f"Tarefa com id {tarefa_id} não encontrada.",
             )
         return tarefa
@@ -37,39 +36,24 @@ class TarefaService:
     @staticmethod
     def listar_tarefas(
         db: Session,
-        *,
-        concluida: bool | None = None,
-        tag: str | None = None,
-        titulo: str | None = None,
-        data_inicio: date | None = None,
-        data_fim: date | None = None,
-        ordenar_por: OrdenarPor = OrdenarPor.id,
-        ordem: Ordem = Ordem.asc,
-        pagina: int = 1,
-        limite: int = 10,
+        filtro: FiltroTarefa | None = None,
     ) -> TarefaListResponse:
         """Valida parâmetros de consulta e retorna a listagem paginada."""
-        if data_inicio is not None and data_fim is not None and data_inicio > data_fim:
+        criterios = filtro or FiltroTarefa()
+        if (
+            criterios.data_inicio is not None
+            and criterios.data_fim is not None
+            and criterios.data_inicio > criterios.data_fim
+        ):
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=HTTPStatus.BAD_REQUEST,
                 detail="data_inicio não pode ser maior que data_fim.",
             )
 
-        total, tarefas = TarefaRepository.listar(
-            db,
-            concluida=concluida,
-            tag=tag,
-            titulo=titulo,
-            data_inicio=data_inicio,
-            data_fim=data_fim,
-            ordenar_por=ordenar_por,
-            ordem=ordem,
-            pagina=pagina,
-            limite=limite,
-        )
+        total, tarefas = TarefaRepository.listar(db, criterios)
         return TarefaListResponse(
-            pagina=pagina,
-            limite=limite,
+            pagina=criterios.pagina,
+            limite=criterios.limite,
             total=total,
             tarefas=[TarefaResponse.model_validate(item) for item in tarefas],
         )

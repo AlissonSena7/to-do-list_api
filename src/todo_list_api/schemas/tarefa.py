@@ -1,7 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MAX_TAG_LENGTH = 30
 
 
 class OrdenarPor(StrEnum):
@@ -26,7 +28,7 @@ def _normalizar_tags(tags: list[str]) -> list[str]:
     resultado: list[str] = []
     for tag in tags:
         limpa = tag.strip()
-        if len(limpa) > 30:
+        if len(limpa) > MAX_TAG_LENGTH:
             raise ValueError("Cada tag deve ter no máximo 30 caracteres.")
         chave = limpa.lower()
         if limpa and chave not in vistos:
@@ -99,3 +101,24 @@ class Mensagem(BaseModel):
     """Mensagem simples de retorno da API."""
 
     message: str
+
+
+class FiltroPagina(BaseModel):
+    """Parâmetros de paginação compartilhados para listagens."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pagina: int = Field(1, ge=1, description="Número da página")
+    limite: int = Field(10, ge=1, le=100, description="Quantidade máxima por página")
+
+
+class FiltroTarefa(FiltroPagina):
+    """Parâmetros de consulta para filtragem, ordenação e paginação de tarefas."""
+
+    concluida: bool | None = Field(default=None, description="Filtrar por status de conclusão")
+    tag: str | None = Field(default=None, description="Filtrar por tag associada")
+    titulo: str | None = Field(default=None, description="Pesquisar por trecho do título")
+    data_inicio: date | None = Field(default=None, description="Data inicial (YYYY-MM-DD)")
+    data_fim: date | None = Field(default=None, description="Data final (YYYY-MM-DD)")
+    ordenar_por: OrdenarPor = Field(default=OrdenarPor.id, description="Campo de ordenação")
+    ordem: Ordem = Field(default=Ordem.asc, description="Direção da ordenação (asc ou desc)")

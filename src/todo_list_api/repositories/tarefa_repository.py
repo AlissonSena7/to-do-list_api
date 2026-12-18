@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, time
+from datetime import UTC, datetime, time
 from http import HTTPStatus
 
 from fastapi import HTTPException
@@ -7,7 +7,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from todo_list_api.models.tarefa import Tarefa
-from todo_list_api.schemas.tarefa import Ordem, OrdenarPor, TarefaCreate, TarefaUpdate
+from todo_list_api.schemas.tarefa import (
+    FiltroTarefa,
+    Ordem,
+    OrdenarPor,
+    TarefaCreate,
+    TarefaUpdate,
+)
 
 
 class TarefaRepository:
@@ -56,31 +62,22 @@ class TarefaRepository:
     def listar(
         cls,
         db: Session,
-        *,
-        concluida: bool | None = None,
-        tag: str | None = None,
-        titulo: str | None = None,
-        data_inicio: date | None = None,
-        data_fim: date | None = None,
-        ordenar_por: OrdenarPor = OrdenarPor.id,
-        ordem: Ordem = Ordem.asc,
-        pagina: int = 1,
-        limite: int = 10,
+        filtro: FiltroTarefa | None = None,
     ) -> tuple[int, list[Tarefa]]:
         """Lista tarefas aplicando filtros combináveis, ordenação e paginação."""
+        criterios = filtro or FiltroTarefa()
         stmt = select(Tarefa)
         dialect_name = db.get_bind().dialect.name
 
-        if concluida is not None:
-            stmt = stmt.where(Tarefa.concluida == concluida)
+        if criterios.concluida is not None:
+            stmt = stmt.where(Tarefa.concluida == criterios.concluida)
 
-        if tag is not None and tag.strip():
-            tag_normalizada = tag.strip().lower()
+        if criterios.tag is not None and criterios.tag.strip():
+            tag_normalizada = criterios.tag.strip().lower()
             if dialect_name == "postgresql":
                 stmt = stmt.where(
                     text(
-                        "EXISTS (SELECT 1 FROM unnest(tarefas.tags) AS t "
-                        "WHERE lower(t) = :tag_val)"
+                        "EXISTS (SELECT 1 FROM unnest(tarefas.tags) AS t WHERE lower(t) = :tag_val)"
                     ).bindparams(tag_val=tag_normalizada)
                 )
             else:
@@ -91,26 +88,26 @@ class TarefaRepository:
                     ).bindparams(tag_val=tag_normalizada)
                 )
 
-        if titulo is not None and titulo.strip():
-            stmt = stmt.where(Tarefa.titulo.ilike(f"%{titulo.strip()}%"))
+        if criterios.titulo is not None and criterios.titulo.strip():
+            stmt = stmt.where(Tarefa.titulo.ilike(f"%{criterios.titulo.strip()}%"))
 
         tzinfo = UTC if dialect_name == "postgresql" else None
-        if data_inicio is not None:
-            inicio_dt = datetime.combine(data_inicio, time.min, tzinfo=tzinfo)
+        if criterios.data_inicio is not None:
+            inicio_dt = datetime.combine(criterios.data_inicio, time.min, tzinfo=tzinfo)
             stmt = stmt.where(Tarefa.data_criacao >= inicio_dt)
 
-        if data_fim is not None:
-            fim_dt = datetime.combine(data_fim, time.max, tzinfo=tzinfo)
+        if criterios.data_fim is not None:
+            fim_dt = datetime.combine(criterios.data_fim, time.max, tzinfo=tzinfo)
             stmt = stmt.where(Tarefa.data_criacao <= fim_dt)
 
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = db.scalar(count_stmt) or 0
 
-        coluna = cls._CAMPOS_ORDENACAO[ordenar_por]
-        criterio_ordem = coluna.asc() if ordem == Ordem.asc else coluna.desc()
+        coluna = cls._CAMPOS_ORDENACAO[criterios.ordenar_por]
+        criterio_ordem = coluna.asc() if criterios.ordem == Ordem.asc else coluna.desc()
 
-        offset = (pagina - 1) * limite
-        stmt = stmt.order_by(criterio_ordem, Tarefa.id.asc()).offset(offset).limit(limite)
+        offset = (criterios.pagina - 1) * criterios.limite
+        stmt = stmt.order_by(criterio_ordem, Tarefa.id.asc()).offset(offset).limit(criterios.limite)
         tarefas = list(db.scalars(stmt).all())
         return total, tarefas
 

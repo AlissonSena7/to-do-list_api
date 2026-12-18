@@ -18,14 +18,14 @@ def _criar_tarefa(
         "descricao": descricao,
         "tags": tags if tags is not None else ["python", "estudos"],
     }
-    response = client.post("/tarefas", json=payload)
-    assert response.status_code == 201
+    response = client.post("/tarefas/", json=payload)
+    assert response.status_code == HTTPStatus.CREATED
     return response.json()
 
 
 def test_health_check(client: TestClient) -> None:
     response = client.get("/")
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
     assert response.json()["status"] == "ok"
 
 
@@ -50,11 +50,11 @@ def test_obter_tarefa_por_id_e_404(client: TestClient) -> None:
     criada = _criar_tarefa(client)
 
     ok_response = client.get(f"/tarefas/{criada['id']}")
-    assert ok_response.status_code == 200
+    assert ok_response.status_code == HTTPStatus.OK
     assert ok_response.json()["id"] == criada["id"]
 
     not_found = client.get("/tarefas/9999")
-    assert not_found.status_code == 404
+    assert not_found.status_code == HTTPStatus.NOT_FOUND
 
 
 def test_atualizar_tarefa_atualiza_data_atualizacao(
@@ -76,7 +76,7 @@ def test_atualizar_tarefa_atualiza_data_atualizacao(
         "tags": ["python", "fastapi"],
     }
     response = client.put(f"/tarefas/{criada['id']}", json=payload)
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
 
     atualizada = response.json()
     assert atualizada["titulo"] == "Estudar FastAPI"
@@ -87,7 +87,7 @@ def test_atualizar_tarefa_atualiza_data_atualizacao(
     assert datetime.fromisoformat(atualizada["data_atualizacao"]) > passado
 
     not_found = client.put("/tarefas/9999", json=payload)
-    assert not_found.status_code == 404
+    assert not_found.status_code == HTTPStatus.NOT_FOUND
 
 
 def test_excluir_tarefa_e_404(client: TestClient) -> None:
@@ -119,18 +119,20 @@ def test_filtros_individuais_concluida_tag_e_titulo(client: TestClient) -> None:
         },
     )
 
-    res_concluidas = client.get("/tarefas", params={"concluida": True}).json()
+    expected_two = 2
+
+    res_concluidas = client.get("/tarefas/", params={"concluida": True}).json()
     assert res_concluidas["total"] == 1
     assert res_concluidas["tarefas"][0]["id"] == t1["id"]
 
-    res_pendentes = client.get("/tarefas", params={"concluida": False}).json()
-    assert res_pendentes["total"] == 2
+    res_pendentes = client.get("/tarefas/", params={"concluida": False}).json()
+    assert res_pendentes["total"] == expected_two
 
-    res_tag = client.get("/tarefas", params={"tag": "PYTHON"}).json()
-    assert res_tag["total"] == 2
+    res_tag = client.get("/tarefas/", params={"tag": "PYTHON"}).json()
+    assert res_tag["total"] == expected_two
 
-    res_titulo = client.get("/tarefas", params={"titulo": "python"}).json()
-    assert res_titulo["total"] == 2
+    res_titulo = client.get("/tarefas/", params={"titulo": "python"}).json()
+    assert res_titulo["total"] == expected_two
     titulos = {item["titulo"] for item in res_titulo["tarefas"]}
     assert titulos == {"Estudar Python", "Exercícios de Python"}
 
@@ -156,19 +158,19 @@ def test_ordenacao_por_campos_e_direcoes(
     db_session.commit()
 
     res_titulo_asc = client.get(
-        "/tarefas",
+        "/tarefas/",
         params={"ordenar_por": "titulo", "ordem": "asc"},
     ).json()
     assert [t["titulo"] for t in res_titulo_asc["tarefas"]] == ["Abacaxi", "Banana", "Cenoura"]
 
     res_titulo_desc = client.get(
-        "/tarefas",
+        "/tarefas/",
         params={"ordenar_por": "titulo", "ordem": "desc"},
     ).json()
     assert [t["titulo"] for t in res_titulo_desc["tarefas"]] == ["Cenoura", "Banana", "Abacaxi"]
 
     res_criacao_desc = client.get(
-        "/tarefas",
+        "/tarefas/",
         params={"ordenar_por": "data_criacao", "ordem": "desc"},
     ).json()
     assert [t["id"] for t in res_criacao_desc["tarefas"]] == [ids[2], ids[1], ids[0]]
@@ -194,8 +196,9 @@ def test_combinacao_de_filtros_e_ordenacao(
     db_session.add_all([t1, t2, t3])
     db_session.commit()
 
+    expected_total = 2
     response = client.get(
-        "/tarefas",
+        "/tarefas/",
         params={
             "concluida": False,
             "tag": "python",
@@ -203,21 +206,28 @@ def test_combinacao_de_filtros_e_ordenacao(
             "ordem": "desc",
         },
     )
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert body["total"] == 2
+    assert body["total"] == expected_total
     assert [item["id"] for item in body["tarefas"]] == [t2.id, t1.id]
 
 
 def test_paginacao(client: TestClient) -> None:
-    for indice in range(1, 16):
+    total_esperado = 15
+    pagina_esperada = 2
+    limite_esperado = 5
+
+    for indice in range(1, total_esperado + 1):
         _criar_tarefa(client, titulo=f"Tarefa {indice:02d}")
 
-    pagina_2 = client.get("/tarefas", params={"pagina": 2, "limite": 5}).json()
-    assert pagina_2["pagina"] == 2
-    assert pagina_2["limite"] == 5
-    assert pagina_2["total"] == 15
-    assert len(pagina_2["tarefas"]) == 5
+    pagina_2 = client.get(
+        "/tarefas/",
+        params={"pagina": pagina_esperada, "limite": limite_esperado},
+    ).json()
+    assert pagina_2["pagina"] == pagina_esperada
+    assert pagina_2["limite"] == limite_esperado
+    assert pagina_2["total"] == total_esperado
+    assert len(pagina_2["tarefas"]) == limite_esperado
     assert [t["titulo"] for t in pagina_2["tarefas"]] == [
         "Tarefa 06",
         "Tarefa 07",
@@ -249,17 +259,18 @@ def test_consulta_por_periodo_e_validacao_datas(
         db_session.add(tarefa)
     db_session.commit()
 
+    expected_total = 2
     response = client.get(
-        "/tarefas",
+        "/tarefas/",
         params={"data_inicio": "2026-09-01", "data_fim": "2026-09-09"},
     )
-    assert response.status_code == 200
+    assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert body["total"] == 2
+    assert body["total"] == expected_total
     assert [item["titulo"] for item in body["tarefas"]] == ["Tarefa 2", "Tarefa 3"]
 
     invalido = client.get(
-        "/tarefas",
+        "/tarefas/",
         params={"data_inicio": "2026-09-10", "data_fim": "2026-09-01"},
     )
-    assert invalido.status_code == 400
+    assert invalido.status_code == HTTPStatus.BAD_REQUEST

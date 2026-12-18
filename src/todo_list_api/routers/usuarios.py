@@ -2,30 +2,27 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from todo_list_api.db.session import get_db
+from todo_list_api.auth import CurrentUser
+from todo_list_api.db.session import SessionDep
 from todo_list_api.models.usuario import Usuario
-from todo_list_api.schemas.tarefa import Mensagem
+from todo_list_api.schemas.tarefa import FiltroPagina, Mensagem
 from todo_list_api.schemas.usuario import UsuarioCreate, UsuarioResponse, UsuarioUpdate
-from todo_list_api.security import get_current_user, get_password_hash
+from todo_list_api.security import get_password_hash
 
-router = APIRouter(prefix="/usuarios", tags=["Usuários"])
-
-DbSession = Annotated[Session, Depends(get_db)]
-CurrentUser = Annotated[Usuario, Depends(get_current_user)]
+router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 
 
 @router.post(
-    "",
+    "/",
     response_model=UsuarioResponse,
     status_code=HTTPStatus.CREATED,
     summary="Cadastrar um novo usuário",
 )
-def criar_usuario(dados: UsuarioCreate, db: DbSession) -> UsuarioResponse:
+def criar_usuario(dados: UsuarioCreate, db: SessionDep) -> UsuarioResponse:
     """Cadastra um novo usuário com senha criptografada em Argon2."""
     existente = db.scalar(select(Usuario).where(Usuario.email == dados.email))
     if existente is not None:
@@ -54,18 +51,18 @@ def criar_usuario(dados: UsuarioCreate, db: DbSession) -> UsuarioResponse:
 
 
 @router.get(
-    "",
+    "/",
     response_model=list[UsuarioResponse],
     status_code=HTTPStatus.OK,
     summary="Listar usuários cadastrados",
 )
 def listar_usuarios(
-    db: DbSession,
-    skip: Annotated[int, Query(ge=0, description="Quantidade de registros a pular")] = 0,
-    limit: Annotated[int, Query(ge=1, le=100, description="Quantidade máxima de registros")] = 100,
+    db: SessionDep,
+    filtro: Annotated[FiltroPagina, Query()],
 ) -> list[UsuarioResponse]:
-    """Retorna a lista de usuários cadastrados sem expor `senha_hash`."""
-    stmt = select(Usuario).order_by(Usuario.id.asc()).offset(skip).limit(limit)
+    """Retorna a lista paginada de usuários cadastrados sem expor `senha_hash`."""
+    offset = (filtro.pagina - 1) * filtro.limite
+    stmt = select(Usuario).order_by(Usuario.id.asc()).offset(offset).limit(filtro.limite)
     usuarios = list(db.scalars(stmt).all())
     return [UsuarioResponse.model_validate(u) for u in usuarios]
 
@@ -90,7 +87,7 @@ def obter_usuario_atual(usuario_atual: CurrentUser) -> UsuarioResponse:
 def atualizar_usuario(
     usuario_id: int,
     dados: UsuarioUpdate,
-    db: DbSession,
+    db: SessionDep,
     usuario_atual: CurrentUser,
 ) -> UsuarioResponse:
     """Atualiza os dados do próprio usuário autenticado, re-hasheando a senha."""
@@ -134,7 +131,7 @@ def atualizar_usuario(
 )
 def excluir_usuario(
     usuario_id: int,
-    db: DbSession,
+    db: SessionDep,
     usuario_atual: CurrentUser,
 ) -> Mensagem:
     """Remove o próprio usuário autenticado do banco de dados."""

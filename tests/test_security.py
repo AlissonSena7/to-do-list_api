@@ -3,9 +3,10 @@ from http import HTTPStatus
 import jwt
 from fastapi.testclient import TestClient
 
+from todo_list_api.auth import create_access_token
 from todo_list_api.core.config import settings
 from todo_list_api.models import Usuario
-from todo_list_api.security import create_access_token, get_password_hash, verify_password
+from todo_list_api.security import get_password_hash, verify_password
 
 
 def test_hash_e_verificacao_de_senha() -> None:
@@ -82,3 +83,13 @@ def test_token_com_sub_id_numerico_autentica_usuario(
     assert response.status_code == HTTPStatus.OK
     assert response.json()["id"] == usuario.id
     assert response.json()["email"] == usuario.email
+
+
+def test_openapi_token_url_configurado(client: TestClient) -> None:
+    response = client.get("/openapi.json")
+    assert response.status_code == HTTPStatus.OK
+
+    schema = response.json()
+    security_schemes = schema["components"]["securitySchemes"]
+    token_url = security_schemes["OAuth2PasswordBearer"]["flows"]["password"]["tokenUrl"]
+    assert token_url == "auth/token"

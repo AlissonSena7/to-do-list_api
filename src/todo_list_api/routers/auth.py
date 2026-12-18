@@ -4,17 +4,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
-from todo_list_api.db.session import get_db
+from todo_list_api.auth import create_access_token
+from todo_list_api.db.session import SessionDep
 from todo_list_api.models.usuario import Usuario
 from todo_list_api.schemas.usuario import Token
-from todo_list_api.security import create_access_token, verify_password
+from todo_list_api.security import verify_password
 
-router = APIRouter(tags=["Autenticação"])
+router = APIRouter(prefix="/auth", tags=["auth"])
 
-DbSession = Annotated[Session, Depends(get_db)]
-OAuth2Form = Annotated[OAuth2PasswordRequestForm, Depends()]
+type OAuth2Form = Annotated[OAuth2PasswordRequestForm, Depends()]
 
 
 @router.post(
@@ -23,7 +22,7 @@ OAuth2Form = Annotated[OAuth2PasswordRequestForm, Depends()]
     status_code=HTTPStatus.OK,
     summary="Autenticar usuário e obter token JWT",
 )
-def login_for_access_token(form_data: OAuth2Form, db: DbSession) -> Token:
+def login_for_access_token(form_data: OAuth2Form, db: SessionDep) -> Token:
     """Autentica via OAuth2 Password Flow (`username` = e-mail) e retorna JWT Bearer."""
     usuario = db.scalar(select(Usuario).where(Usuario.email == form_data.username))
 
