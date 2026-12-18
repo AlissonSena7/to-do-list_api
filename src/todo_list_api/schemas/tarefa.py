@@ -74,6 +74,49 @@ class TarefaUpdate(TarefaBase):
     concluida: bool = Field(..., description="Indica se a tarefa foi concluída")
 
 
+class TarefaPatch(BaseModel):
+    """Payload para atualização parcial de uma tarefa existente."""
+
+    titulo: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description="Título da tarefa",
+    )
+    descricao: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Descrição detalhada da tarefa",
+    )
+    concluida: bool | None = Field(
+        default=None,
+        description="Indica se a tarefa foi concluída",
+    )
+    tags: list[str] | None = Field(
+        default=None,
+        description="Lista de tags da tarefa",
+    )
+
+    @field_validator("titulo")
+    @classmethod
+    def validar_titulo(cls, valor: str | None) -> str | None:
+        """Garante que o título, quando informado, não contenha apenas espaços em branco."""
+        if valor is None:
+            return None
+        limpo = valor.strip()
+        if not limpo:
+            raise ValueError("O título não pode ser vazio.")
+        return limpo
+
+    @field_validator("tags")
+    @classmethod
+    def validar_tags(cls, valor: list[str] | None) -> list[str] | None:
+        """Normaliza a lista de tags quando informada."""
+        if valor is None:
+            return None
+        return _normalizar_tags(valor)
+
+
 class TarefaResponse(BaseModel):
     """Representação pública de uma tarefa retornada pela API."""
 
@@ -116,8 +159,18 @@ class FiltroTarefa(FiltroPagina):
     """Parâmetros de consulta para filtragem, ordenação e paginação de tarefas."""
 
     concluida: bool | None = Field(default=None, description="Filtrar por status de conclusão")
-    tag: str | None = Field(default=None, description="Filtrar por tag associada")
-    titulo: str | None = Field(default=None, description="Pesquisar por trecho do título")
+    tag: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=30,
+        description="Filtrar por tag associada",
+    )
+    titulo: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description="Pesquisar por trecho do título",
+    )
     data_inicio: date | None = Field(default=None, description="Data inicial (YYYY-MM-DD)")
     data_fim: date | None = Field(default=None, description="Data final (YYYY-MM-DD)")
     ordenar_por: OrdenarPor = Field(default=OrdenarPor.id, description="Campo de ordenação")

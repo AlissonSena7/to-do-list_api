@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    ForeignKey,
     String,
     Text,
     func,
@@ -27,6 +28,7 @@ class Tarefa(Base):
     id: Mapped[int] = mapped_column(primary_key=True, init=False)
     titulo: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     descricao: Mapped[str] = mapped_column(Text, nullable=False)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False, index=True)
     concluida: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

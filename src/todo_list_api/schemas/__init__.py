@@ -6,6 +6,7 @@ from todo_list_api.schemas.tarefa import (
     OrdenarPor,
     TarefaCreate,
     TarefaListResponse,
+    TarefaPatch,
     TarefaResponse,
     TarefaUpdate,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "OrdenarPor",
     "TarefaCreate",
     "TarefaListResponse",
+    "TarefaPatch",
     "TarefaResponse",
     "TarefaUpdate",
     "Token",

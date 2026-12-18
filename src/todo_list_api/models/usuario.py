@@ -1,9 +1,13 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from todo_list_api.models.base import Base
+
+if TYPE_CHECKING:
+    from todo_list_api.models.tarefa import Tarefa
 
 
 class Usuario(Base):
@@ -27,4 +31,9 @@ class Usuario(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+    tarefas: Mapped[list["Tarefa"]] = relationship(
+        init=False,
+        cascade="all, delete-orphan",
+        lazy="selectin",
     )

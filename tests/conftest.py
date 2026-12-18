@@ -21,12 +21,19 @@ DEFAULT_MOCK_TIME = datetime(2026, 9, 9, 8, 30, 0, tzinfo=UTC)
 
 @pytest.fixture
 def session() -> Generator[Session]:
-    """Cria um banco SQLite em memória isolado para cada teste."""
+    """Cria um banco SQLite em memória isolado com foreign keys habilitadas."""
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+
+    @event.listens_for(engine, "connect")
+    def _ativar_foreign_keys(dbapi_connection: Any, _connection_record: Any) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
     Base.metadata.create_all(engine)
 
     with Session(engine) as db:
@@ -122,6 +129,20 @@ def token(client: TestClient, usuario: Usuario) -> str:
         data={
             "username": usuario.email,
             "password": usuario.clean_password,  # type: ignore[attr-defined]
+        },
+    )
+    assert response.status_code == HTTPStatus.OK
+    return response.json()["access_token"]
+
+
+@pytest.fixture
+def outro_token(client: TestClient, outro_usuario: Usuario) -> str:
+    """Autentica o segundo usuário via `POST /auth/token` e retorna o JWT."""
+    response = client.post(
+        "/auth/token",
+        data={
+            "username": outro_usuario.email,
+            "password": outro_usuario.clean_password,  # type: ignore[attr-defined]
         },
     )
     assert response.status_code == HTTPStatus.OK
