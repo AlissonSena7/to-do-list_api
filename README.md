@@ -62,7 +62,13 @@ Acesse a documentação interativa em `http://127.0.0.1:8000/docs`.
 
 ## Testes e Lint
 
+Testes automatizados (`pytest`) e lint (`ruff`):
 ```bash
 uv run pytest -v
-uv run ruff check src tests migrations/env.py
+uv run ruff check src tests scripts migrations/env.py
+```
+
+Teste ponta a ponta contra a API em execução (`http://127.0.0.1:8000`):
+```bash
+uv run python scripts/test_api.py
 ```
