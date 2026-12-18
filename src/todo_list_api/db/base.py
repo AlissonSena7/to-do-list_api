@@ -1,5 +1,3 @@
-from sqlalchemy.orm import DeclarativeBase
+from todo_list_api.models.base import NAMING_CONVENTION, Base
 
-
-class Base(DeclarativeBase):
-    """Classe base para os modelos ORM do SQLAlchemy."""
+__all__ = ["Base", "NAMING_CONVENTION"]

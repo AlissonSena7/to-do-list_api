@@ -1,10 +1,9 @@
 from datetime import datetime, timedelta
-from time import sleep
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from todo_list_api.models.tarefa import Tarefa, TarefaTag
+from todo_list_api.models import Tarefa
 
 
 def test_criar_tarefa_apenas_com_titulo_usa_defaults(client: TestClient) -> None:
@@ -18,7 +17,7 @@ def test_criar_tarefa_apenas_com_titulo_usa_defaults(client: TestClient) -> None
     assert body["concluida"] is False
 
 
-def test_criar_tarefa_titulo_invalido_retorna_422(client: TestClient) -> None:
+def test_criar_tarefa_titulo_ou_tag_invalida_retorna_422(client: TestClient) -> None:
     sem_titulo = client.post("/tarefas", json={"descricao": "Sem título"})
     assert sem_titulo.status_code == 422
 
@@ -27,6 +26,12 @@ def test_criar_tarefa_titulo_invalido_retorna_422(client: TestClient) -> None:
 
     titulo_espacos = client.post("/tarefas", json={"titulo": "   "})
     assert titulo_espacos.status_code == 422
+
+    titulo_longo = client.post("/tarefas", json={"titulo": "a" * 101})
+    assert titulo_longo.status_code == 422
+
+    tag_longa = client.post("/tarefas", json={"titulo": "Ok", "tags": ["t" * 31]})
+    assert tag_longa.status_code == 422
 
 
 def test_parametros_paginacao_e_ordenacao_invalidos_retornam_422(client: TestClient) -> None:
@@ -61,11 +66,19 @@ def test_atualizar_tarefa_limpando_tags(client: TestClient) -> None:
     assert por_tag_antiga["total"] == 0
 
 
-def test_ordenacao_por_data_atualizacao(client: TestClient) -> None:
+def test_ordenacao_por_data_atualizacao(
+    client: TestClient,
+    db_session: Session,
+) -> None:
     t1 = client.post("/tarefas", json={"titulo": "Primeira"}).json()
-    sleep(0.02)
     t2 = client.post("/tarefas", json={"titulo": "Segunda"}).json()
-    sleep(0.02)
+
+    reg1 = db_session.get(Tarefa, t1["id"])
+    reg2 = db_session.get(Tarefa, t2["id"])
+    assert reg1 is not None and reg2 is not None
+    reg1.data_atualizacao = datetime(2026, 9, 1, 8, 0, 0)
+    reg2.data_atualizacao = datetime(2026, 9, 1, 9, 0, 0)
+    db_session.commit()
 
     client.put(
         f"/tarefas/{t1['id']}",
@@ -100,16 +113,15 @@ def test_consulta_periodo_apenas_data_inicio_ou_apenas_data_fim(
         datetime(2026, 10, 20, 18, 0, 0),
     ]
     for idx, dt in enumerate(datas, start=1):
-        db_session.add(
-            Tarefa(
-                titulo=f"Item {idx}",
-                descricao="",
-                concluida=False,
-                data_criacao=dt,
-                data_atualizacao=dt + timedelta(seconds=10),
-                tag_rel=[TarefaTag(nome="datas")],
-            )
+        tarefa = Tarefa(
+            titulo=f"Item {idx}",
+            descricao="",
+            concluida=False,
+            tags=["datas"],
         )
+        tarefa.data_criacao = dt
+        tarefa.data_atualizacao = dt + timedelta(seconds=10)
+        db_session.add(tarefa)
     db_session.commit()
 
     so_inicio = client.get("/tarefas", params={"data_inicio": "2026-09-01"}).json()
@@ -132,16 +144,15 @@ def test_combinacao_completa_de_todos_os_query_parameters(
         ("Outra Tag", False, ["java"], datetime(2026, 9, 4, 10, 0, 0)),
     ]
     for titulo, concluida, tags, dt in registros:
-        db_session.add(
-            Tarefa(
-                titulo=titulo,
-                descricao="Teste completo",
-                concluida=concluida,
-                data_criacao=dt,
-                data_atualizacao=dt,
-                tag_rel=[TarefaTag(nome=tag) for tag in tags],
-            )
+        tarefa = Tarefa(
+            titulo=titulo,
+            descricao="Teste completo",
+            concluida=concluida,
+            tags=tags,
         )
+        tarefa.data_criacao = dt
+        tarefa.data_atualizacao = dt
+        db_session.add(tarefa)
     db_session.commit()
 
     response = client.get(

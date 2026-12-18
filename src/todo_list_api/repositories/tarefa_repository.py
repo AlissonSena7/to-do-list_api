@@ -1,9 +1,9 @@
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from todo_list_api.models.tarefa import Tarefa, TarefaTag
+from todo_list_api.models.tarefa import Tarefa
 from todo_list_api.schemas.tarefa import Ordem, OrdenarPor, TarefaCreate, TarefaUpdate
 
 
@@ -19,15 +19,12 @@ class TarefaRepository:
 
     @staticmethod
     def criar(db: Session, dados: TarefaCreate) -> Tarefa:
-        """Persiste uma nova tarefa com suas tags no banco de dados."""
-        agora = datetime.now()
+        """Persiste uma nova tarefa no banco de dados."""
         tarefa = Tarefa(
             titulo=dados.titulo,
             descricao=dados.descricao,
             concluida=False,
-            data_criacao=agora,
-            data_atualizacao=agora,
-            tag_rel=[TarefaTag(nome=nome) for nome in dados.tags],
+            tags=list(dados.tags),
         )
         db.add(tarefa)
         db.commit()
@@ -57,22 +54,39 @@ class TarefaRepository:
     ) -> tuple[int, list[Tarefa]]:
         """Lista tarefas aplicando filtros combináveis, ordenação e paginação."""
         stmt = select(Tarefa)
+        dialect_name = db.get_bind().dialect.name
 
         if concluida is not None:
             stmt = stmt.where(Tarefa.concluida == concluida)
 
         if tag is not None and tag.strip():
             tag_normalizada = tag.strip().lower()
-            stmt = stmt.where(Tarefa.tag_rel.any(func.lower(TarefaTag.nome) == tag_normalizada))
+            if dialect_name == "postgresql":
+                stmt = stmt.where(
+                    text(
+                        "EXISTS (SELECT 1 FROM unnest(tarefas.tags) AS t "
+                        "WHERE lower(t) = :tag_val)"
+                    ).bindparams(tag_val=tag_normalizada)
+                )
+            else:
+                stmt = stmt.where(
+                    text(
+                        "EXISTS (SELECT 1 FROM json_each(tarefas.tags) "
+                        "WHERE lower(value) = :tag_val)"
+                    ).bindparams(tag_val=tag_normalizada)
+                )
 
         if titulo is not None and titulo.strip():
             stmt = stmt.where(Tarefa.titulo.ilike(f"%{titulo.strip()}%"))
 
+        tzinfo = UTC if dialect_name == "postgresql" else None
         if data_inicio is not None:
-            stmt = stmt.where(Tarefa.data_criacao >= datetime.combine(data_inicio, time.min))
+            inicio_dt = datetime.combine(data_inicio, time.min, tzinfo=tzinfo)
+            stmt = stmt.where(Tarefa.data_criacao >= inicio_dt)
 
         if data_fim is not None:
-            stmt = stmt.where(Tarefa.data_criacao <= datetime.combine(data_fim, time.max))
+            fim_dt = datetime.combine(data_fim, time.max, tzinfo=tzinfo)
+            stmt = stmt.where(Tarefa.data_criacao <= fim_dt)
 
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = db.scalar(count_stmt) or 0
@@ -87,12 +101,11 @@ class TarefaRepository:
 
     @staticmethod
     def atualizar(db: Session, tarefa: Tarefa, dados: TarefaUpdate) -> Tarefa:
-        """Atualiza os dados de uma tarefa e renova `data_atualizacao`."""
+        """Atualiza os dados de uma tarefa; `data_atualizacao` é renovada pelo banco."""
         tarefa.titulo = dados.titulo
         tarefa.descricao = dados.descricao
         tarefa.concluida = dados.concluida
-        tarefa.data_atualizacao = datetime.now()
-        tarefa.tag_rel = [TarefaTag(nome=nome) for nome in dados.tags]
+        tarefa.tags = list(dados.tags)
 
         db.commit()
         db.refresh(tarefa)

@@ -1,61 +1,58 @@
-from __future__ import annotations
-
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    String,
+    Text,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column
 
-from todo_list_api.db.base import Base
+from todo_list_api.models.base import Base
+
+TagsType = JSON().with_variant(ARRAY(String(30)), "postgresql")
 
 
 class Tarefa(Base):
     """Modelo ORM que representa uma tarefa na tabela `tarefas`."""
 
     __tablename__ = "tarefas"
+    __table_args__ = (
+        CheckConstraint("length(trim(titulo)) >= 1", name="titulo_nao_vazio"),
+    )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    titulo: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
-    descricao: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    concluida: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
-    data_criacao: Mapped[datetime] = mapped_column(
-        DateTime,
+    id: Mapped[int] = mapped_column(primary_key=True, init=False)
+    titulo: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    descricao: Mapped[str] = mapped_column(Text, nullable=False)
+    concluida: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
         nullable=False,
-        default=datetime.now,
+        index=True,
+    )
+    tags: Mapped[list[str]] = mapped_column(
+        TagsType,
+        default_factory=list,
+        nullable=False,
+    )
+    data_criacao: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        init=False,
+        server_default=func.now(),
+        nullable=False,
         index=True,
     )
     data_atualizacao: Mapped[datetime] = mapped_column(
-        DateTime,
-        nullable=False,
-        default=datetime.now,
-        onupdate=datetime.now,
-        index=True,
-    )
-
-    tag_rel: Mapped[list[TarefaTag]] = relationship(
-        "TarefaTag",
-        back_populates="tarefa",
-        cascade="all, delete-orphan",
-        lazy="selectin",
-    )
-
-    @property
-    def tags(self) -> list[str]:
-        """Retorna os nomes das tags associadas à tarefa."""
-        return [item.nome for item in self.tag_rel]
-
-
-class TarefaTag(Base):
-    """Modelo ORM que representa uma etiqueta associada a uma tarefa."""
-
-    __tablename__ = "tarefa_tags"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    tarefa_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("tarefas.id", ondelete="CASCADE"),
+        DateTime(timezone=True),
+        init=False,
+        server_default=func.now(),
+        onupdate=func.now(),
         nullable=False,
         index=True,
     )
-    nome: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-
-    tarefa: Mapped[Tarefa] = relationship("Tarefa", back_populates="tag_rel")

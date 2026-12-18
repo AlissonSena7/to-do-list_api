@@ -1,6 +1,6 @@
 import os
 import sys
-from datetime import date
+from datetime import UTC, datetime
 
 import httpx
 
@@ -99,7 +99,7 @@ def executar_testes() -> None:
             assert ordenadas.status_code == 200
             print("[OK] GET /tarefas (filtros combinados + ordenação + paginação)")
 
-            hoje = date.today().isoformat()
+            hoje = datetime.now(UTC).date().isoformat()
             por_periodo = client.get(
                 "/tarefas",
                 params={"data_inicio": hoje, "data_fim": hoje},

@@ -1,10 +1,9 @@
 from datetime import datetime, timedelta
-from time import sleep
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from todo_list_api.models.tarefa import Tarefa, TarefaTag
+from todo_list_api.models import Tarefa
 
 
 def _criar_tarefa(
@@ -57,9 +56,17 @@ def test_obter_tarefa_por_id_e_404(client: TestClient) -> None:
     assert not_found.status_code == 404
 
 
-def test_atualizar_tarefa_atualiza_data_atualizacao(client: TestClient) -> None:
+def test_atualizar_tarefa_atualiza_data_atualizacao(
+    client: TestClient,
+    db_session: Session,
+) -> None:
     criada = _criar_tarefa(client)
-    sleep(0.02)
+
+    tarefa_db = db_session.get(Tarefa, criada["id"])
+    assert tarefa_db is not None
+    passado = tarefa_db.data_atualizacao - timedelta(minutes=5)
+    tarefa_db.data_atualizacao = passado
+    db_session.commit()
 
     payload = {
         "titulo": "Estudar FastAPI",
@@ -76,9 +83,7 @@ def test_atualizar_tarefa_atualiza_data_atualizacao(client: TestClient) -> None:
     assert atualizada["concluida"] is True
     assert atualizada["tags"] == ["python", "fastapi"]
     assert atualizada["data_criacao"] == criada["data_criacao"]
-    assert datetime.fromisoformat(atualizada["data_atualizacao"]) > datetime.fromisoformat(
-        criada["data_atualizacao"]
-    )
+    assert datetime.fromisoformat(atualizada["data_atualizacao"]) > passado
 
     not_found = client.put("/tarefas/9999", json=payload)
     assert not_found.status_code == 404
@@ -128,12 +133,25 @@ def test_filtros_individuais_concluida_tag_e_titulo(client: TestClient) -> None:
     assert titulos == {"Estudar Python", "Exercícios de Python"}
 
 
-def test_ordenacao_por_campos_e_direcoes(client: TestClient) -> None:
-    t1 = _criar_tarefa(client, titulo="Banana")
-    sleep(0.01)
-    t2 = _criar_tarefa(client, titulo="Abacaxi")
-    sleep(0.01)
-    t3 = _criar_tarefa(client, titulo="Cenoura")
+def test_ordenacao_por_campos_e_direcoes(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    base_dt = datetime(2026, 9, 1, 10, 0, 0)
+    itens = [
+        ("Banana", base_dt),
+        ("Abacaxi", base_dt + timedelta(hours=1)),
+        ("Cenoura", base_dt + timedelta(hours=2)),
+    ]
+    ids: list[int] = []
+    for titulo, dt in itens:
+        tarefa = Tarefa(titulo=titulo, descricao="Ordem", tags=["frutas"])
+        tarefa.data_criacao = dt
+        tarefa.data_atualizacao = dt
+        db_session.add(tarefa)
+        db_session.flush()
+        ids.append(tarefa.id)
+    db_session.commit()
 
     res_titulo_asc = client.get(
         "/tarefas",
@@ -151,25 +169,28 @@ def test_ordenacao_por_campos_e_direcoes(client: TestClient) -> None:
         "/tarefas",
         params={"ordenar_por": "data_criacao", "ordem": "desc"},
     ).json()
-    assert [t["id"] for t in res_criacao_desc["tarefas"]] == [t3["id"], t2["id"], t1["id"]]
+    assert [t["id"] for t in res_criacao_desc["tarefas"]] == [ids[2], ids[1], ids[0]]
 
 
-def test_combinacao_de_filtros_e_ordenacao(client: TestClient) -> None:
-    t1 = _criar_tarefa(client, titulo="Python Básico", tags=["python"])
-    sleep(0.01)
-    t2 = _criar_tarefa(client, titulo="Python Avançado", tags=["python"])
-    sleep(0.01)
-    t3 = _criar_tarefa(client, titulo="Python Concluído", tags=["python"])
+def test_combinacao_de_filtros_e_ordenacao(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    base_dt = datetime(2026, 9, 5, 8, 0, 0)
+    t1 = Tarefa(titulo="Python Básico", descricao="", concluida=False, tags=["python"])
+    t1.data_criacao = base_dt
+    t1.data_atualizacao = base_dt
 
-    client.put(
-        f"/tarefas/{t3['id']}",
-        json={
-            "titulo": t3["titulo"],
-            "descricao": t3["descricao"],
-            "concluida": True,
-            "tags": t3["tags"],
-        },
-    )
+    t2 = Tarefa(titulo="Python Avançado", descricao="", concluida=False, tags=["python"])
+    t2.data_criacao = base_dt + timedelta(hours=1)
+    t2.data_atualizacao = base_dt + timedelta(hours=1)
+
+    t3 = Tarefa(titulo="Python Concluído", descricao="", concluida=True, tags=["python"])
+    t3.data_criacao = base_dt + timedelta(hours=2)
+    t3.data_atualizacao = base_dt + timedelta(hours=2)
+
+    db_session.add_all([t1, t2, t3])
+    db_session.commit()
 
     response = client.get(
         "/tarefas",
@@ -183,7 +204,7 @@ def test_combinacao_de_filtros_e_ordenacao(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 2
-    assert [item["id"] for item in body["tarefas"]] == [t2["id"], t1["id"]]
+    assert [item["id"] for item in body["tarefas"]] == [t2.id, t1.id]
 
 
 def test_paginacao(client: TestClient) -> None:
@@ -219,10 +240,10 @@ def test_consulta_por_periodo_e_validacao_datas(
             titulo=f"Tarefa {idx}",
             descricao="Teste período",
             concluida=False,
-            data_criacao=dt,
-            data_atualizacao=dt + timedelta(minutes=1),
-            tag_rel=[TarefaTag(nome="periodo")],
+            tags=["periodo"],
         )
+        tarefa.data_criacao = dt
+        tarefa.data_atualizacao = dt + timedelta(minutes=1)
         db_session.add(tarefa)
     db_session.commit()
 

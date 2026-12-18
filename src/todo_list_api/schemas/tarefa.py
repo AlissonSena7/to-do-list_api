@@ -26,6 +26,8 @@ def _normalizar_tags(tags: list[str]) -> list[str]:
     resultado: list[str] = []
     for tag in tags:
         limpa = tag.strip()
+        if len(limpa) > 30:
+            raise ValueError("Cada tag deve ter no máximo 30 caracteres.")
         chave = limpa.lower()
         if limpa and chave not in vistos:
             vistos.add(chave)
@@ -36,7 +38,7 @@ def _normalizar_tags(tags: list[str]) -> list[str]:
 class TarefaBase(BaseModel):
     """Campos compartilhados entre criação e atualização de tarefas."""
 
-    titulo: str = Field(..., min_length=1, max_length=255, description="Título da tarefa")
+    titulo: str = Field(..., min_length=1, max_length=100, description="Título da tarefa")
     descricao: str = Field(default="", description="Descrição detalhada da tarefa")
     tags: list[str] = Field(default_factory=list, description="Lista de tags da tarefa")
 

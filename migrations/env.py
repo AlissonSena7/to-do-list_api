@@ -3,11 +3,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from todo_list_api import models
 from todo_list_api.core.config import settings
-from todo_list_api.db.base import Base
+from todo_list_api.models import Base, Tarefa
 
-_ = models
+_ = Tarefa
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
@@ -26,6 +25,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        render_as_batch=True,
     )
 
     with context.begin_transaction():
@@ -42,7 +42,9 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            render_as_batch=True,
         )
 
         with context.begin_transaction():
