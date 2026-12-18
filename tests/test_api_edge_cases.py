@@ -1,9 +1,13 @@
 from datetime import datetime, timedelta
+from http import HTTPStatus
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from todo_list_api.models import Tarefa
+from todo_list_api.repositories.tarefa_repository import TarefaRepository
 
 
 def test_criar_tarefa_apenas_com_titulo_usa_defaults(client: TestClient) -> None:
@@ -32,6 +36,21 @@ def test_criar_tarefa_titulo_ou_tag_invalida_retorna_422(client: TestClient) -> 
 
     tag_longa = client.post("/tarefas", json={"titulo": "Ok", "tags": ["t" * 31]})
     assert tag_longa.status_code == 422
+
+    descricao_longa = client.post("/tarefas", json={"titulo": "Ok", "descricao": "d" * 501})
+    assert descricao_longa.status_code == 422
+
+
+def test_erro_de_integridade_no_commit_retorna_400_com_rollback(session: Session) -> None:
+    tarefa_invalida = Tarefa(titulo="   ", descricao="Violação de CheckConstraint")
+    session.add(tarefa_invalida)
+
+    with pytest.raises(HTTPException) as exc_info:
+        TarefaRepository._commit(session)
+
+    assert exc_info.value.status_code == HTTPStatus.BAD_REQUEST
+    assert exc_info.value.detail == "Erro de integridade ao salvar tarefa."
+    assert session.in_transaction() is False
 
 
 def test_parametros_paginacao_e_ordenacao_invalidos_retornam_422(client: TestClient) -> None:

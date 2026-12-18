@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from http import HTTPStatus
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -93,13 +94,14 @@ def test_excluir_tarefa_e_404(client: TestClient) -> None:
     criada = _criar_tarefa(client)
 
     delete_response = client.delete(f"/tarefas/{criada['id']}")
-    assert delete_response.status_code == 204
+    assert delete_response.status_code == HTTPStatus.OK
+    assert delete_response.json() == {"message": "Tarefa removida"}
 
     get_response = client.get(f"/tarefas/{criada['id']}")
-    assert get_response.status_code == 404
+    assert get_response.status_code == HTTPStatus.NOT_FOUND
 
     not_found = client.delete("/tarefas/9999")
-    assert not_found.status_code == 404
+    assert not_found.status_code == HTTPStatus.NOT_FOUND
 
 
 def test_filtros_individuais_concluida_tag_e_titulo(client: TestClient) -> None:

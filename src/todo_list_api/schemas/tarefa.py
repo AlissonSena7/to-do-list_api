@@ -39,7 +39,11 @@ class TarefaBase(BaseModel):
     """Campos compartilhados entre criação e atualização de tarefas."""
 
     titulo: str = Field(..., min_length=1, max_length=100, description="Título da tarefa")
-    descricao: str = Field(default="", description="Descrição detalhada da tarefa")
+    descricao: str = Field(
+        default="",
+        max_length=500,
+        description="Descrição detalhada da tarefa",
+    )
     tags: list[str] = Field(default_factory=list, description="Lista de tags da tarefa")
 
     @field_validator("titulo")
@@ -89,3 +93,9 @@ class TarefaListResponse(BaseModel):
     limite: int
     total: int
     tarefas: list[TarefaResponse]
+
+
+class Mensagem(BaseModel):
+    """Mensagem simples de retorno da API."""
+
+    message: str

@@ -1,11 +1,13 @@
 from datetime import date
+from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from todo_list_api.db.session import get_db
 from todo_list_api.schemas.tarefa import (
+    Mensagem,
     Ordem,
     OrdenarPor,
     TarefaCreate,
@@ -23,7 +25,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 @router.post(
     "",
     response_model=TarefaResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=HTTPStatus.CREATED,
     summary="Criar uma nova tarefa",
 )
 def criar_tarefa(dados: TarefaCreate, db: DbSession) -> TarefaResponse:
@@ -35,7 +37,7 @@ def criar_tarefa(dados: TarefaCreate, db: DbSession) -> TarefaResponse:
 @router.get(
     "",
     response_model=TarefaListResponse,
-    status_code=status.HTTP_200_OK,
+    status_code=HTTPStatus.OK,
     summary="Listar tarefas com filtros, ordenação e paginação",
 )
 def listar_tarefas(
@@ -68,7 +70,7 @@ def listar_tarefas(
 @router.get(
     "/{tarefa_id}",
     response_model=TarefaResponse,
-    status_code=status.HTTP_200_OK,
+    status_code=HTTPStatus.OK,
     summary="Consultar uma tarefa específica",
 )
 def obter_tarefa(tarefa_id: int, db: DbSession) -> TarefaResponse:
@@ -80,7 +82,7 @@ def obter_tarefa(tarefa_id: int, db: DbSession) -> TarefaResponse:
 @router.put(
     "/{tarefa_id}",
     response_model=TarefaResponse,
-    status_code=status.HTTP_200_OK,
+    status_code=HTTPStatus.OK,
     summary="Atualizar uma tarefa",
 )
 def atualizar_tarefa(tarefa_id: int, dados: TarefaUpdate, db: DbSession) -> TarefaResponse:
@@ -91,9 +93,11 @@ def atualizar_tarefa(tarefa_id: int, dados: TarefaUpdate, db: DbSession) -> Tare
 
 @router.delete(
     "/{tarefa_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=Mensagem,
+    status_code=HTTPStatus.OK,
     summary="Excluir uma tarefa",
 )
-def excluir_tarefa(tarefa_id: int, db: DbSession) -> None:
+def excluir_tarefa(tarefa_id: int, db: DbSession) -> Mensagem:
     """Exclui uma tarefa pelo seu ID."""
     TarefaService.excluir_tarefa(db, tarefa_id)
+    return Mensagem(message="Tarefa removida")

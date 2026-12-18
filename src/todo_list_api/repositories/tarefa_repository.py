@@ -1,6 +1,9 @@
 from datetime import UTC, date, datetime, time
+from http import HTTPStatus
 
+from fastapi import HTTPException
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from todo_list_api.models.tarefa import Tarefa
@@ -18,7 +21,19 @@ class TarefaRepository:
     }
 
     @staticmethod
-    def criar(db: Session, dados: TarefaCreate) -> Tarefa:
+    def _commit(db: Session) -> None:
+        """Efetiva a transação tratando erros de integridade com rollback e HTTP 400."""
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(
+                status_code=HTTPStatus.BAD_REQUEST,
+                detail="Erro de integridade ao salvar tarefa.",
+            ) from exc
+
+    @classmethod
+    def criar(cls, db: Session, dados: TarefaCreate) -> Tarefa:
         """Persiste uma nova tarefa no banco de dados."""
         tarefa = Tarefa(
             titulo=dados.titulo,
@@ -27,7 +42,7 @@ class TarefaRepository:
             tags=list(dados.tags),
         )
         db.add(tarefa)
-        db.commit()
+        cls._commit(db)
         db.refresh(tarefa)
         return tarefa
 
@@ -99,20 +114,21 @@ class TarefaRepository:
         tarefas = list(db.scalars(stmt).all())
         return total, tarefas
 
-    @staticmethod
-    def atualizar(db: Session, tarefa: Tarefa, dados: TarefaUpdate) -> Tarefa:
-        """Atualiza os dados de uma tarefa; `data_atualizacao` é renovada pelo banco."""
+    @classmethod
+    def atualizar(cls, db: Session, tarefa: Tarefa, dados: TarefaUpdate) -> Tarefa:
+        """Atualiza os dados de uma tarefa e renova `data_atualizacao` de forma confiável."""
         tarefa.titulo = dados.titulo
         tarefa.descricao = dados.descricao
         tarefa.concluida = dados.concluida
         tarefa.tags = list(dados.tags)
+        tarefa.data_atualizacao = datetime.now(UTC)
 
-        db.commit()
+        cls._commit(db)
         db.refresh(tarefa)
         return tarefa
 
-    @staticmethod
-    def excluir(db: Session, tarefa: Tarefa) -> None:
+    @classmethod
+    def excluir(cls, db: Session, tarefa: Tarefa) -> None:
         """Remove uma tarefa do banco de dados."""
         db.delete(tarefa)
-        db.commit()
+        cls._commit(db)

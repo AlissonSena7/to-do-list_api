@@ -112,8 +112,9 @@ def executar_testes() -> None:
         finally:
             for tarefa_id in criadas:
                 del_res = client.delete(f"/tarefas/{tarefa_id}")
-                if del_res.status_code == 204:
-                    print(f"[CLEANUP] DELETE /tarefas/{tarefa_id} -> 204 No Content")
+                assert del_res.status_code == 200, f"Falha ao excluir tarefa: {del_res.text}"
+                assert del_res.json() == {"message": "Tarefa removida"}
+                print(f"[CLEANUP] DELETE /tarefas/{tarefa_id} -> 200 OK ({del_res.json()})")
 
 
 if __name__ == "__main__":
