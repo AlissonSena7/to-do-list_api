@@ -4,9 +4,9 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from todo_list_api.core.config import Settings
-from todo_list_api.models import Base, Tarefa
+from todo_list_api.models import Base, Tarefa, Usuario
 
-_ = Tarefa
+_ = (Tarefa, Usuario)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", Settings().DATABASE_URL)

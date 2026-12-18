@@ -12,6 +12,8 @@ from sqlalchemy.pool import StaticPool
 from todo_list_api.db.base import Base
 from todo_list_api.db.session import get_db
 from todo_list_api.main import app
+from todo_list_api.models import Usuario
+from todo_list_api.security import get_password_hash
 
 DEFAULT_MOCK_TIME = datetime(2026, 9, 9, 8, 30, 0, tzinfo=UTC)
 
@@ -77,3 +79,49 @@ def _mock_db_time(
 def mock_db_time() -> Callable[..., AbstractContextManager[datetime]]:
     """Fornece o gerenciador de contexto `_mock_db_time` como fixture."""
     return _mock_db_time
+
+
+@pytest.fixture()
+def usuario(session: Session) -> Usuario:
+    """Cria e persiste um usuário padrão para testes de autenticação/autorização."""
+    senha_plana = "senha_segura_123"
+    novo_usuario = Usuario(
+        nome="Alice Silva",
+        email="alice@example.com",
+        senha_hash=get_password_hash(senha_plana),
+    )
+    session.add(novo_usuario)
+    session.commit()
+    session.refresh(novo_usuario)
+    novo_usuario.clean_password = senha_plana  # type: ignore[attr-defined]
+    return novo_usuario
+
+
+@pytest.fixture()
+def outro_usuario(session: Session) -> Usuario:
+    """Cria e persiste um segundo usuário para testes de permissão e conflito."""
+    senha_plana = "outra_senha_456"
+    segundo_usuario = Usuario(
+        nome="Bob Souza",
+        email="bob@example.com",
+        senha_hash=get_password_hash(senha_plana),
+    )
+    session.add(segundo_usuario)
+    session.commit()
+    session.refresh(segundo_usuario)
+    segundo_usuario.clean_password = senha_plana  # type: ignore[attr-defined]
+    return segundo_usuario
+
+
+@pytest.fixture()
+def token(client: TestClient, usuario: Usuario) -> str:
+    """Autentica o usuário padrão via `POST /token` e retorna o JWT."""
+    response = client.post(
+        "/token",
+        data={
+            "username": usuario.email,
+            "password": usuario.clean_password,  # type: ignore[attr-defined]
+        },
+    )
+    assert response.status_code == 200
+    return response.json()["access_token"]

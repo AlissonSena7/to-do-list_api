@@ -7,6 +7,12 @@ from todo_list_api.schemas.tarefa import (
     TarefaResponse,
     TarefaUpdate,
 )
+from todo_list_api.schemas.usuario import (
+    Token,
+    UsuarioCreate,
+    UsuarioResponse,
+    UsuarioUpdate,
+)
 
 __all__ = [
     "Mensagem",
@@ -16,4 +22,8 @@ __all__ = [
     "TarefaListResponse",
     "TarefaResponse",
     "TarefaUpdate",
+    "Token",
+    "UsuarioCreate",
+    "UsuarioResponse",
+    "UsuarioUpdate",
 ]

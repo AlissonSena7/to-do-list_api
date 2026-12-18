@@ -6,7 +6,9 @@ from fastapi import FastAPI
 from todo_list_api.core.config import settings
 from todo_list_api.db.base import Base
 from todo_list_api.db.session import engine
+from todo_list_api.routers.auth import router as auth_router
 from todo_list_api.routers.tarefas import router as tarefas_router
+from todo_list_api.routers.usuarios import router as usuarios_router
 
 
 @asynccontextmanager
@@ -23,6 +25,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(auth_router)
+app.include_router(usuarios_router)
 app.include_router(tarefas_router)
 
 
