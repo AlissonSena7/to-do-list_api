@@ -33,6 +33,7 @@ build-backend = "uv_build"
 dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
+    "taskipy>=1.14.1",
 ]
 
 [tool.pytest.ini_options]
@@ -45,3 +46,10 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.taskipy.tasks]
+lint = "ruff check src tests scripts migrations/env.py"
+format = "ruff format src tests scripts migrations/env.py"
+pre_test = "task lint"
+test = "pytest -s -x --cov=todo_list_api -vv"
+post_test = "coverage html"
