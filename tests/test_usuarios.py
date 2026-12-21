@@ -1,12 +1,12 @@
 from http import HTTPStatus
 
-from fastapi.testclient import TestClient
+from httpx import AsyncClient
 
 from todo_list_api.models import Usuario
 
 
-def test_criar_usuario_e_nao_expoe_senha_hash(client: TestClient) -> None:
-    response = client.post(
+async def test_criar_usuario_e_nao_expoe_senha_hash(client: AsyncClient) -> None:
+    response = await client.post(
         "/usuarios/",
         json={
             "nome": "Carla Dias",
@@ -26,11 +26,11 @@ def test_criar_usuario_e_nao_expoe_senha_hash(client: TestClient) -> None:
     assert "senha" not in body
 
 
-def test_criar_usuario_email_duplicado_retorna_409(
-    client: TestClient,
+async def test_criar_usuario_email_duplicado_retorna_409(
+    client: AsyncClient,
     usuario: Usuario,
 ) -> None:
-    response = client.post(
+    response = await client.post(
         "/usuarios/",
         json={
             "nome": "Outra Alice",
@@ -43,8 +43,8 @@ def test_criar_usuario_email_duplicado_retorna_409(
     assert response.json()["detail"] == "E-mail já cadastrado."
 
 
-def test_criar_usuario_nome_vazio_retorna_422(client: TestClient) -> None:
-    response = client.post(
+async def test_criar_usuario_nome_vazio_retorna_422(client: AsyncClient) -> None:
+    response = await client.post(
         "/usuarios/",
         json={
             "nome": "   ",
@@ -56,13 +56,13 @@ def test_criar_usuario_nome_vazio_retorna_422(client: TestClient) -> None:
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-def test_listar_usuarios_sem_expor_senha_hash(
-    client: TestClient,
+async def test_listar_usuarios_sem_expor_senha_hash(
+    client: AsyncClient,
     usuario: Usuario,
     outro_usuario: Usuario,
 ) -> None:
     expected_total = 2
-    response = client.get("/usuarios/", params={"pagina": 1, "limite": 10})
+    response = await client.get("/usuarios/", params={"pagina": 1, "limite": 10})
 
     assert response.status_code == HTTPStatus.OK
     body = response.json()
@@ -71,17 +71,17 @@ def test_listar_usuarios_sem_expor_senha_hash(
     assert all("senha_hash" not in u for u in body)
 
 
-def test_listar_usuarios_parametro_extra_retorna_422(client: TestClient) -> None:
-    response = client.get("/usuarios/", params={"parametro_desconhecido": "valor"})
+async def test_listar_usuarios_parametro_extra_retorna_422(client: AsyncClient) -> None:
+    response = await client.get("/usuarios/", params={"parametro_desconhecido": "valor"})
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-def test_atualizar_proprio_usuario_re_hasheia_senha(
-    client: TestClient,
+async def test_atualizar_proprio_usuario_re_hasheia_senha(
+    client: AsyncClient,
     usuario: Usuario,
     token: str,
 ) -> None:
-    response = client.put(
+    response = await client.put(
         f"/usuarios/{usuario.id}",
         headers={"Authorization": f"Bearer {token}"},
         json={
@@ -98,19 +98,19 @@ def test_atualizar_proprio_usuario_re_hasheia_senha(
     assert body["email"] == "alice.nova@example.com"
     assert "senha_hash" not in body
 
-    login_novo = client.post(
+    login_novo = await client.post(
         "/auth/token",
         data={"username": "alice.nova@example.com", "password": "nova_senha_789"},
     )
     assert login_novo.status_code == HTTPStatus.OK
 
 
-def test_atualizar_outro_usuario_retorna_403(
-    client: TestClient,
+async def test_atualizar_outro_usuario_retorna_403(
+    client: AsyncClient,
     outro_usuario: Usuario,
     token: str,
 ) -> None:
-    response = client.put(
+    response = await client.put(
         f"/usuarios/{outro_usuario.id}",
         headers={"Authorization": f"Bearer {token}"},
         json={
@@ -124,13 +124,13 @@ def test_atualizar_outro_usuario_retorna_403(
     assert response.json()["detail"] == "Permissão negada"
 
 
-def test_atualizar_usuario_para_email_duplicado_retorna_409(
-    client: TestClient,
+async def test_atualizar_usuario_para_email_duplicado_retorna_409(
+    client: AsyncClient,
     usuario: Usuario,
     outro_usuario: Usuario,
     token: str,
 ) -> None:
-    response = client.put(
+    response = await client.put(
         f"/usuarios/{usuario.id}",
         headers={"Authorization": f"Bearer {token}"},
         json={
@@ -144,12 +144,12 @@ def test_atualizar_usuario_para_email_duplicado_retorna_409(
     assert response.json()["detail"] == "E-mail já cadastrado."
 
 
-def test_excluir_proprio_usuario(
-    client: TestClient,
+async def test_excluir_proprio_usuario(
+    client: AsyncClient,
     usuario: Usuario,
     token: str,
 ) -> None:
-    response = client.delete(
+    response = await client.delete(
         f"/usuarios/{usuario.id}",
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -157,19 +157,19 @@ def test_excluir_proprio_usuario(
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {"message": "Usuário removido"}
 
-    me_pos_delete = client.get(
+    me_pos_delete = await client.get(
         "/usuarios/me",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert me_pos_delete.status_code == HTTPStatus.UNAUTHORIZED
 
 
-def test_excluir_outro_usuario_retorna_403(
-    client: TestClient,
+async def test_excluir_outro_usuario_retorna_403(
+    client: AsyncClient,
     outro_usuario: Usuario,
     token: str,
 ) -> None:
-    response = client.delete(
+    response = await client.delete(
         f"/usuarios/{outro_usuario.id}",
         headers={"Authorization": f"Bearer {token}"},
     )

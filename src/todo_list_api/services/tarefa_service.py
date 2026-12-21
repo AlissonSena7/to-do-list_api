@@ -1,7 +1,7 @@
 from http import HTTPStatus
 
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from todo_list_api.models.tarefa import Tarefa
 from todo_list_api.repositories.tarefa_repository import TarefaRepository
@@ -16,17 +16,17 @@ from todo_list_api.schemas.tarefa import (
 
 
 class TarefaService:
-    """Camada de regras de negócio para gerenciamento de tarefas."""
+    """Camada de regras de negócio assíncrona para gerenciamento de tarefas."""
 
     @staticmethod
-    def criar_tarefa(db: Session, dados: TarefaCreate, usuario_id: int) -> Tarefa:
+    async def criar_tarefa(db: AsyncSession, dados: TarefaCreate, usuario_id: int) -> Tarefa:
         """Cria uma nova tarefa pertencente ao usuário autenticado."""
-        return TarefaRepository.criar(db, dados, usuario_id)
+        return await TarefaRepository.criar(db, dados, usuario_id)
 
     @staticmethod
-    def obter_tarefa(db: Session, tarefa_id: int, usuario_id: int) -> Tarefa:
+    async def obter_tarefa(db: AsyncSession, tarefa_id: int, usuario_id: int) -> Tarefa:
         """Obtém uma tarefa do usuário pelo ID ou lança 404 caso não exista."""
-        tarefa = TarefaRepository.buscar_por_id(db, tarefa_id, usuario_id)
+        tarefa = await TarefaRepository.buscar_por_id(db, tarefa_id, usuario_id)
         if tarefa is None:
             raise HTTPException(
                 status_code=HTTPStatus.NOT_FOUND,
@@ -35,8 +35,8 @@ class TarefaService:
         return tarefa
 
     @staticmethod
-    def listar_tarefas(
-        db: Session,
+    async def listar_tarefas(
+        db: AsyncSession,
         usuario_id: int,
         filtro: FiltroTarefa | None = None,
     ) -> TarefaListResponse:
@@ -52,7 +52,7 @@ class TarefaService:
                 detail="data_inicio não pode ser maior que data_fim.",
             )
 
-        total, tarefas = TarefaRepository.listar(db, usuario_id, criterios)
+        total, tarefas = await TarefaRepository.listar(db, usuario_id, criterios)
         return TarefaListResponse(
             pagina=criterios.pagina,
             limite=criterios.limite,
@@ -61,31 +61,31 @@ class TarefaService:
         )
 
     @classmethod
-    def atualizar_tarefa(
+    async def atualizar_tarefa(
         cls,
-        db: Session,
+        db: AsyncSession,
         tarefa_id: int,
         dados: TarefaUpdate,
         usuario_id: int,
     ) -> Tarefa:
         """Atualiza uma tarefa existente do usuário ou lança 404 caso não exista."""
-        tarefa = cls.obter_tarefa(db, tarefa_id, usuario_id)
-        return TarefaRepository.atualizar(db, tarefa, dados)
+        tarefa = await cls.obter_tarefa(db, tarefa_id, usuario_id)
+        return await TarefaRepository.atualizar(db, tarefa, dados)
 
     @classmethod
-    def atualizar_tarefa_parcial(
+    async def atualizar_tarefa_parcial(
         cls,
-        db: Session,
+        db: AsyncSession,
         tarefa_id: int,
         dados: TarefaPatch,
         usuario_id: int,
     ) -> Tarefa:
         """Atualiza parcialmente uma tarefa existente do usuário ou lança 404."""
-        tarefa = cls.obter_tarefa(db, tarefa_id, usuario_id)
-        return TarefaRepository.atualizar_parcial(db, tarefa, dados)
+        tarefa = await cls.obter_tarefa(db, tarefa_id, usuario_id)
+        return await TarefaRepository.atualizar_parcial(db, tarefa, dados)
 
     @classmethod
-    def excluir_tarefa(cls, db: Session, tarefa_id: int, usuario_id: int) -> None:
+    async def excluir_tarefa(cls, db: AsyncSession, tarefa_id: int, usuario_id: int) -> None:
         """Exclui uma tarefa existente do usuário ou lança 404 caso não exista."""
-        tarefa = cls.obter_tarefa(db, tarefa_id, usuario_id)
-        TarefaRepository.excluir(db, tarefa)
+        tarefa = await cls.obter_tarefa(db, tarefa_id, usuario_id)
+        await TarefaRepository.excluir(db, tarefa)

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>To-Do List API — Painel Interativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">✓</span>
+        <div>
+          <h1>To-Do List</h1>
+          <span class="brand-sub">FastAPI • SQLAlchemy Async • JWT</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+          Swagger Docs
+        </a>
+        <div id="user-badge" class="user-badge hidden">
+          <span id="user-name"></span>
+          <button id="btn-logout" class="btn btn-danger-ghost btn-sm" type="button">
+            Sair
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Seção de Autenticação -->
+    <section id="auth-section" class="auth-wrapper">
+      <div class="card auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button id="tab-login" class="tab-btn active" type="button" role="tab">
+            Entrar
+          </button>
+          <button id="tab-register" class="tab-btn" type="button" role="tab">
+            Criar conta
+          </button>
+        </div>
+
+        <form id="form-login" class="stack-md">
+          <div class="field">
+            <label for="login-email">E-mail</label>
+            <input
+              id="login-email"
+              type="email"
+              placeholder="voce@exemplo.com"
+              required
+              autocomplete="username"
+            />
+          </div>
+          <div class="field">
+            <label for="login-password">Senha</label>
+            <input
+              id="login-password"
+              type="password"
+              placeholder="••••••••"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">
+            Entrar com JWT
+          </button>
+        </form>
+
+        <form id="form-register" class="stack-md hidden">
+          <div class="field">
+            <label for="reg-name">Nome</label>
+            <input id="reg-name" type="text" placeholder="Seu nome" required maxlength="100" />
+          </div>
+          <div class="field">
+            <label for="reg-email">E-mail</label>
+            <input id="reg-email" type="email" placeholder="voce@exemplo.com" required />
+          </div>
+          <div class="field">
+            <label for="reg-password">Senha</label>
+            <input
+              id="reg-password"
+              type="password"
+              placeholder="Crie uma senha segura"
+              required
+              minlength="3"
+            />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">
+            Criar conta e entrar
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Painel Principal -->
+    <section id="dashboard-section" class="dashboard hidden">
+      <!-- Estatísticas -->
+      <div class="stats-grid">
+        <div class="card stat-card">
+          <span class="stat-label">Total filtrado</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Na página atual</span>
+          <strong id="stat-page-count" class="stat-value">0</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Concluídas (página)</span>
+          <strong id="stat-done" class="stat-value accent-green">0</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Pendentes (página)</span>
+          <strong id="stat-pending" class="stat-value accent-amber">0</strong>
+        </div>
+      </div>
+
+      <div class="layout-grid">
+        <!-- Coluna lateral: Criar tarefa -->
+        <aside class="card create-card">
+          <h2 class="section-title">Nova tarefa</h2>
+          <form id="form-create-task" class="stack-md">
+            <div class="field">
+              <label for="task-title">Título *</label>
+              <input
+                id="task-title"
+                type="text"
+                placeholder="Ex.: Estudar FastAPI Async"
+                maxlength="100"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="task-desc">Descrição</label>
+              <textarea
+                id="task-desc"
+                rows="3"
+                maxlength="500"
+                placeholder="Detalhes da tarefa..."
+              ></textarea>
+            </div>
+            <div class="field">
+              <label for="task-tags">Tags (separadas por vírgula)</label>
+              <input
+                id="task-tags"
+                type="text"
+                placeholder="python, fastapi, estudos"
+              />
+            </div>
+            <button class="btn btn-primary btn-full" type="submit">
+              + Adicionar tarefa
+            </button>
+          </form>
+        </aside>
+
+        <!-- Coluna principal: Filtros + Lista -->
+        <div class="stack-lg">
+          <div class="card filters-card">
+            <div class="filters-header">
+              <h2 class="section-title">Filtros e ordenação</h2>
+              <button id="btn-clear-filters" class="btn btn-ghost btn-sm" type="button">
+                Limpar filtros
+              </button>
+            </div>
+            <div class="filters-grid">
+              <div class="field">
+                <label for="filter-titulo">Buscar título</label>
+                <input id="filter-titulo" type="text" placeholder="Ex.: python" />
+              </div>
+              <div class="field">
+                <label for="filter-tag">Tag</label>
+                <input id="filter-tag" type="text" placeholder="Ex.: fastapi" />
+              </div>
+              <div class="field">
+                <label for="filter-concluida">Situação</label>
+                <select id="filter-concluida">
+                  <option value="">Todas</option>
+                  <option value="false">Pendentes</option>
+                  <option value="true">Concluídas</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="filter-ordenar">Ordenar por</label>
+                <select id="filter-ordenar">
+                  <option value="id">ID</option>
+                  <option value="titulo">Título</option>
+                  <option value="data_criacao" selected>Data de criação</option>
+                  <option value="data_atualizacao">Última atualização</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="filter-ordem">Ordem</label>
+                <select id="filter-ordem">
+                  <option value="desc" selected>Decrescente</option>
+                  <option value="asc">Crescente</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="filter-limite">Por página</label>
+                <select id="filter-limite">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="filter-inicio">Criada de</label>
+                <input id="filter-inicio" type="date" />
+              </div>
+              <div class="field">
+                <label for="filter-fim">Criada até</label>
+                <input id="filter-fim" type="date" />
+              </div>
+            </div>
+          </div>
+
+          <div id="tasks-list" class="tasks-list"></div>
+
+          <div id="pagination-bar" class="card pagination-bar hidden">
+            <button id="btn-prev-page" class="btn btn-ghost btn-sm" type="button">
+              ← Anterior
+            </button>
+            <span id="pagination-info" class="pagination-info"></span>
+            <button id="btn-next-page" class="btn btn-ghost btn-sm" type="button">
+              Próxima →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de Edição -->
+  <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="card modal-card">
+      <div class="filters-header">
+        <h2 class="section-title">Editar tarefa</h2>
+        <button id="btn-close-modal" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+      <form id="form-edit-task" class="stack-md">
+        <input id="edit-id" type="hidden" />
+        <div class="field">
+          <label for="edit-title">Título *</label>
+          <input id="edit-title" type="text" maxlength="100" required />
+        </div>
+        <div class="field">
+          <label for="edit-desc">Descrição</label>
+          <textarea id="edit-desc" rows="3" maxlength="500"></textarea>
+        </div>
+        <div class="field">
+          <label for="edit-tags">Tags (separadas por vírgula)</label>
+          <input id="edit-tags" type="text" />
+        </div>
+        <label class="checkbox-row">
+          <input id="edit-done" type="checkbox" />
+          <span>Marcar como concluída</span>
+        </label>
+        <div class="modal-actions">
+          <button id="btn-cancel-edit" class="btn btn-ghost" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

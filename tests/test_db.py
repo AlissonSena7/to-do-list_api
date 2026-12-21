@@ -6,35 +6,35 @@ from datetime import datetime
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.factories import TarefaFactory
 from todo_list_api.models import Tarefa, Usuario
 
 
-def test_criar_tarefa(
-    session: Session,
+async def test_criar_tarefa(
+    session: AsyncSession,
     mock_db_time: Callable[..., AbstractContextManager[datetime]],
     usuario: Usuario,
 ) -> None:
     with mock_db_time(model=Tarefa) as time:
         nova_tarefa = Tarefa(
             titulo="Estudar SQLAlchemy",
-            descricao="Testar persistência com SQLite em memória",
+            descricao="Testar persistência com SQLAlchemy Async",
             usuario_id=usuario.id,
             tags=["estudo", "db"],
         )
         session.add(nova_tarefa)
-        session.commit()
+        await session.commit()
 
-    tarefa = session.scalar(select(Tarefa).where(Tarefa.titulo == "Estudar SQLAlchemy"))
+    tarefa = await session.scalar(select(Tarefa).where(Tarefa.titulo == "Estudar SQLAlchemy"))
 
     assert tarefa is not None
     expected_time = time.replace(tzinfo=None) if tarefa.data_criacao.tzinfo is None else time
     assert asdict(tarefa) == {
         "id": 1,
         "titulo": "Estudar SQLAlchemy",
-        "descricao": "Testar persistência com SQLite em memória",
+        "descricao": "Testar persistência com SQLAlchemy Async",
         "usuario_id": usuario.id,
         "concluida": False,
         "tags": ["estudo", "db"],
@@ -43,23 +43,28 @@ def test_criar_tarefa(
     }
 
 
-def test_cascade_delete_usuario_remove_tarefas(session: Session, usuario: Usuario) -> None:
+async def test_cascade_delete_usuario_remove_tarefas(
+    session: AsyncSession,
+    usuario: Usuario,
+) -> None:
     qtd_tarefas = 3
     tarefas = TarefaFactory.create_batch(qtd_tarefas, usuario_id=usuario.id)
     session.add_all(tarefas)
-    session.commit()
+    await session.commit()
 
-    session.refresh(usuario)
+    await session.refresh(usuario)
     assert len(usuario.tarefas) == qtd_tarefas
 
-    session.delete(usuario)
-    session.commit()
+    await session.delete(usuario)
+    await session.commit()
 
-    restantes = list(session.scalars(select(Tarefa).where(Tarefa.usuario_id == usuario.id)).all())
+    restantes = list(
+        (await session.scalars(select(Tarefa).where(Tarefa.usuario_id == usuario.id))).all()
+    )
     assert restantes == []
 
 
-def test_foreign_key_rejeita_usuario_inexistente(session: Session) -> None:
+async def test_foreign_key_rejeita_usuario_inexistente(session: AsyncSession) -> None:
     tarefa_orfa = Tarefa(
         titulo="Tarefa órfã",
         descricao="Usuário inexistente",
@@ -68,5 +73,5 @@ def test_foreign_key_rejeita_usuario_inexistente(session: Session) -> None:
     session.add(tarefa_orfa)
 
     with pytest.raises(IntegrityError):
-        session.commit()
-    session.rollback()
+        await session.commit()
+    await session.rollback()

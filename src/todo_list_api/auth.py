@@ -24,7 +24,7 @@ def create_access_token(data: dict) -> str:
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def get_current_user(
+async def get_current_user(
     db: SessionDep,
     token: Annotated[str, Depends(oauth2_scheme)],
 ) -> Usuario:
@@ -44,9 +44,9 @@ def get_current_user(
         raise credentials_exception from exc
 
     if subject.isdigit():
-        usuario = db.scalar(select(Usuario).where(Usuario.id == int(subject)))
+        usuario = await db.scalar(select(Usuario).where(Usuario.id == int(subject)))
     else:
-        usuario = db.scalar(select(Usuario).where(Usuario.email == subject))
+        usuario = await db.scalar(select(Usuario).where(Usuario.email == subject))
 
     if usuario is None:
         raise credentials_exception

@@ -23,5 +23,15 @@ class Settings(BaseSettings):
         """Alias retrocompatível para DATABASE_URL."""
         return self.DATABASE_URL
 
+    @property
+    def async_database_url(self) -> str:
+        """Retorna a URL compatível com SQLAlchemy Async (`aiosqlite` / `psycopg`)."""
+        url = self.DATABASE_URL
+        if url.startswith("sqlite:///") and not url.startswith("sqlite+aiosqlite:///"):
+            return url.replace("sqlite:///", "sqlite+aiosqlite:///", 1)
+        if url.startswith("postgresql://"):
+            return url.replace("postgresql://", "postgresql+psycopg://", 1)
+        return url
+
 
 settings = Settings()

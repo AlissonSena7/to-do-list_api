@@ -1,12 +1,15 @@
 from http import HTTPStatus
 
-from fastapi.testclient import TestClient
+from httpx import AsyncClient
 
 from todo_list_api.models import Usuario
 
 
-def test_obter_token_com_credenciais_validas(client: TestClient, usuario: Usuario) -> None:
-    response = client.post(
+async def test_obter_token_com_credenciais_validas(
+    client: AsyncClient,
+    usuario: Usuario,
+) -> None:
+    response = await client.post(
         "/auth/token",
         data={
             "username": usuario.email,
@@ -21,8 +24,8 @@ def test_obter_token_com_credenciais_validas(client: TestClient, usuario: Usuari
     assert len(body["access_token"]) > 0
 
 
-def test_obter_token_com_email_inexistente_retorna_401(client: TestClient) -> None:
-    response = client.post(
+async def test_obter_token_com_email_inexistente_retorna_401(client: AsyncClient) -> None:
+    response = await client.post(
         "/auth/token",
         data={"username": "inexistente@example.com", "password": "qualquer_senha"},
     )
@@ -32,11 +35,11 @@ def test_obter_token_com_email_inexistente_retorna_401(client: TestClient) -> No
     assert response.headers["www-authenticate"] == "Bearer"
 
 
-def test_obter_token_com_senha_incorreta_retorna_401(
-    client: TestClient,
+async def test_obter_token_com_senha_incorreta_retorna_401(
+    client: AsyncClient,
     usuario: Usuario,
 ) -> None:
-    response = client.post(
+    response = await client.post(
         "/auth/token",
         data={"username": usuario.email, "password": "senha_errada"},
     )
@@ -46,15 +49,15 @@ def test_obter_token_com_senha_incorreta_retorna_401(
     assert response.headers["www-authenticate"] == "Bearer"
 
 
-def test_obter_usuario_atual_autenticado_e_sem_token(
-    client: TestClient,
+async def test_obter_usuario_atual_autenticado_e_sem_token(
+    client: AsyncClient,
     usuario: Usuario,
     token: str,
 ) -> None:
-    sem_token = client.get("/usuarios/me")
+    sem_token = await client.get("/usuarios/me")
     assert sem_token.status_code == HTTPStatus.UNAUTHORIZED
 
-    autenticado = client.get(
+    autenticado = await client.get(
         "/usuarios/me",
         headers={"Authorization": f"Bearer {token}"},
     )
