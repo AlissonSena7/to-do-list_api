@@ -2,8 +2,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from todo_list_api.core.config import settings
@@ -16,7 +16,7 @@ from todo_list_api.routers.usuarios import router as usuarios_router
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 OPENAPI_TAGS = [
-    {"name": "Health", "description": "Verificação de status e acesso à interface web."},
+    {"name": "Health", "description": "Verificação de status da API."},
     {"name": "auth", "description": "Autenticação OAuth2 Password Flow e emissão de JWT."},
     {"name": "usuarios", "description": "Cadastro, consulta e gestão de usuários com Argon2."},
     {
@@ -40,7 +40,6 @@ app = FastAPI(
     version=settings.app_version,
     description=(
         "API REST assíncrona para gerenciamento de lista de tarefas (**To-Do List**).\n\n"
-        "- Interface Web interativa disponível em [`/ui`](/ui)\n"
         "- Autenticação via **JWT Bearer** (`/auth/token`) com senhas em **Argon2**"
     ),
     openapi_tags=OPENAPI_TAGS,
@@ -59,17 +58,14 @@ app.include_router(tarefas_router)
 
 
 @app.get("/", tags=["Health"])
+async def root(request: Request) -> Response:
+    """Serve a página principal no navegador ou retorna status JSON para clientes API."""
+    if "text/html" in request.headers.get("accept", ""):
+        return FileResponse(STATIC_DIR / "index.html")
+    return JSONResponse({"status": "ok", "mensagem": "API de Lista de Tarefas em execução."})
+
+
+@app.get("/health", tags=["Health"])
 async def health_check() -> dict[str, str]:
-    """Endpoint raiz para verificação de disponibilidade da API."""
-    return {
-        "status": "ok",
-        "mensagem": "API de Lista de Tarefas em execução.",
-        "ui": "/ui",
-        "docs": "/docs",
-    }
-
-
-@app.get("/ui", include_in_schema=False)
-async def web_ui() -> FileResponse:
-    """Serve a interface web interativa da lista de tarefas."""
-    return FileResponse(STATIC_DIR / "index.html")
+    """Endpoint dedicado para verificação de disponibilidade da API."""
+    return {"status": "ok", "mensagem": "API de Lista de Tarefas em execução."}

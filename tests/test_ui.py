@@ -3,11 +3,15 @@ from http import HTTPStatus
 from httpx import AsyncClient
 
 
-async def test_web_ui_e_assets_estaticos(client: AsyncClient) -> None:
-    res_ui = await client.get("/ui")
-    assert res_ui.status_code == HTTPStatus.OK
-    assert "text/html" in res_ui.headers["content-type"]
-    assert "To-Do List" in res_ui.text
+async def test_pagina_principal_e_assets_estaticos(client: AsyncClient) -> None:
+    res_html = await client.get("/", headers={"Accept": "text/html"})
+    assert res_html.status_code == HTTPStatus.OK
+    assert "text/html" in res_html.headers["content-type"]
+    assert "To-Do List" in res_html.text
+
+    res_health = await client.get("/health")
+    assert res_health.status_code == HTTPStatus.OK
+    assert res_health.json()["status"] == "ok"
 
     res_css = await client.get("/static/styles.css")
     assert res_css.status_code == HTTPStatus.OK
