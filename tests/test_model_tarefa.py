@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from todo_list_api.models import NAMING_CONVENTION, Base, Tarefa, Usuario
 
@@ -25,15 +25,18 @@ def test_models_exportados_e_naming_convention() -> None:
     assert "pk_tarefas" in nomes_constraints
 
 
-def test_tarefa_defaults_e_timestamps_no_banco(db_session: Session, usuario: Usuario) -> None:
+async def test_tarefa_defaults_e_timestamps_no_banco(
+    db_session: AsyncSession,
+    usuario: Usuario,
+) -> None:
     tarefa = Tarefa(
         titulo="Estudar SQLAlchemy 2.0",
         descricao="MappedAsDataclass e Mapped",
         usuario_id=usuario.id,
     )
     db_session.add(tarefa)
-    db_session.commit()
-    db_session.refresh(tarefa)
+    await db_session.commit()
+    await db_session.refresh(tarefa)
 
     assert isinstance(tarefa.id, int)
     assert tarefa.usuario_id == usuario.id
@@ -43,8 +46,8 @@ def test_tarefa_defaults_e_timestamps_no_banco(db_session: Session, usuario: Usu
     assert isinstance(tarefa.data_atualizacao, datetime)
 
 
-def test_tarefa_onupdate_atualiza_data_atualizacao(
-    db_session: Session,
+async def test_tarefa_onupdate_atualiza_data_atualizacao(
+    db_session: AsyncSession,
     usuario: Usuario,
 ) -> None:
     tarefa = Tarefa(
@@ -54,24 +57,27 @@ def test_tarefa_onupdate_atualiza_data_atualizacao(
         tags=["python"],
     )
     db_session.add(tarefa)
-    db_session.commit()
-    db_session.refresh(tarefa)
+    await db_session.commit()
+    await db_session.refresh(tarefa)
 
     passado = tarefa.data_atualizacao - timedelta(minutes=10)
     tarefa.data_atualizacao = passado
-    db_session.commit()
-    db_session.refresh(tarefa)
+    await db_session.commit()
+    await db_session.refresh(tarefa)
 
     tarefa.titulo = "Atualizado"
-    db_session.commit()
-    db_session.refresh(tarefa)
+    await db_session.commit()
+    await db_session.refresh(tarefa)
 
     assert tarefa.data_atualizacao > passado
 
 
-def test_check_constraint_rejeita_titulo_vazio(db_session: Session, usuario: Usuario) -> None:
+async def test_check_constraint_rejeita_titulo_vazio(
+    db_session: AsyncSession,
+    usuario: Usuario,
+) -> None:
     tarefa = Tarefa(titulo="   ", descricao="Inválida", usuario_id=usuario.id)
     db_session.add(tarefa)
     with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
+        await db_session.commit()
+    await db_session.rollback()

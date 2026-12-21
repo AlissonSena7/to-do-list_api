@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -15,6 +15,8 @@ from todo_list_api.security import get_password_hash
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 
+type UsuarioIdPath = Annotated[int, Path(ge=1, description="Identificador único do usuário")]
+
 
 @router.post(
     "/",
@@ -22,9 +24,9 @@ router = APIRouter(prefix="/usuarios", tags=["usuarios"])
     status_code=HTTPStatus.CREATED,
     summary="Cadastrar um novo usuário",
 )
-def criar_usuario(dados: UsuarioCreate, db: SessionDep) -> UsuarioResponse:
+async def criar_usuario(dados: UsuarioCreate, db: SessionDep) -> UsuarioResponse:
     """Cadastra um novo usuário com senha criptografada em Argon2."""
-    existente = db.scalar(select(Usuario).where(Usuario.email == dados.email))
+    existente = await db.scalar(select(Usuario).where(Usuario.email == dados.email))
     if existente is not None:
         raise HTTPException(
             status_code=HTTPStatus.CONFLICT,
@@ -38,15 +40,15 @@ def criar_usuario(dados: UsuarioCreate, db: SessionDep) -> UsuarioResponse:
     )
     db.add(usuario)
     try:
-        db.commit()
+        await db.commit()
     except IntegrityError as exc:
-        db.rollback()
+        await db.rollback()
         raise HTTPException(
             status_code=HTTPStatus.CONFLICT,
             detail="E-mail já cadastrado.",
         ) from exc
 
-    db.refresh(usuario)
+    await db.refresh(usuario)
     return UsuarioResponse.model_validate(usuario)
 
 
@@ -56,14 +58,14 @@ def criar_usuario(dados: UsuarioCreate, db: SessionDep) -> UsuarioResponse:
     status_code=HTTPStatus.OK,
     summary="Listar usuários cadastrados",
 )
-def listar_usuarios(
+async def listar_usuarios(
     db: SessionDep,
     filtro: Annotated[FiltroPagina, Query()],
 ) -> list[UsuarioResponse]:
     """Retorna a lista paginada de usuários cadastrados sem expor `senha_hash`."""
     offset = (filtro.pagina - 1) * filtro.limite
     stmt = select(Usuario).order_by(Usuario.id.asc()).offset(offset).limit(filtro.limite)
-    usuarios = list(db.scalars(stmt).all())
+    usuarios = list((await db.scalars(stmt)).all())
     return [UsuarioResponse.model_validate(u) for u in usuarios]
 
 
@@ -73,7 +75,7 @@ def listar_usuarios(
     status_code=HTTPStatus.OK,
     summary="Consultar dados do usuário autenticado",
 )
-def obter_usuario_atual(usuario_atual: CurrentUser) -> UsuarioResponse:
+async def obter_usuario_atual(usuario_atual: CurrentUser) -> UsuarioResponse:
     """Retorna os dados do usuário autenticado pelo token JWT."""
     return UsuarioResponse.model_validate(usuario_atual)
 
@@ -84,8 +86,8 @@ def obter_usuario_atual(usuario_atual: CurrentUser) -> UsuarioResponse:
     status_code=HTTPStatus.OK,
     summary="Atualizar dados do usuário autenticado",
 )
-def atualizar_usuario(
-    usuario_id: int,
+async def atualizar_usuario(
+    usuario_id: UsuarioIdPath,
     dados: UsuarioUpdate,
     db: SessionDep,
     usuario_atual: CurrentUser,
@@ -98,7 +100,7 @@ def atualizar_usuario(
         )
 
     if dados.email != usuario_atual.email:
-        existente = db.scalar(select(Usuario).where(Usuario.email == dados.email))
+        existente = await db.scalar(select(Usuario).where(Usuario.email == dados.email))
         if existente is not None:
             raise HTTPException(
                 status_code=HTTPStatus.CONFLICT,
@@ -111,15 +113,15 @@ def atualizar_usuario(
     usuario_atual.atualizado_em = datetime.now(UTC)
 
     try:
-        db.commit()
+        await db.commit()
     except IntegrityError as exc:
-        db.rollback()
+        await db.rollback()
         raise HTTPException(
             status_code=HTTPStatus.CONFLICT,
             detail="E-mail já cadastrado.",
         ) from exc
 
-    db.refresh(usuario_atual)
+    await db.refresh(usuario_atual)
     return UsuarioResponse.model_validate(usuario_atual)
 
 
@@ -129,8 +131,8 @@ def atualizar_usuario(
     status_code=HTTPStatus.OK,
     summary="Excluir o usuário autenticado",
 )
-def excluir_usuario(
-    usuario_id: int,
+async def excluir_usuario(
+    usuario_id: UsuarioIdPath,
     db: SessionDep,
     usuario_atual: CurrentUser,
 ) -> Mensagem:
@@ -141,6 +143,6 @@ def excluir_usuario(
             detail="Permissão negada",
         )
 
-    db.delete(usuario_atual)
-    db.commit()
+    await db.delete(usuario_atual)
+    await db.commit()
     return Mensagem(message="Usuário removido")

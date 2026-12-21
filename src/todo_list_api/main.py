@@ -13,15 +13,17 @@ from todo_list_api.routers.usuarios import router as usuarios_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Garante que as tabelas existam ao inicializar a aplicação."""
-    Base.metadata.create_all(bind=engine)
+    """Garante que as tabelas existam ao inicializar e libera o pool ao encerrar."""
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     yield
+    await engine.dispose()
 
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="API REST para gerenciamento de lista de tarefas (To-Do List).",
+    description="API REST assíncrona para gerenciamento de lista de tarefas (To-Do List).",
     lifespan=lifespan,
 )
 
@@ -31,6 +33,6 @@ app.include_router(tarefas_router)
 
 
 @app.get("/", tags=["Health"])
-def health_check() -> dict[str, str]:
+async def health_check() -> dict[str, str]:
     """Endpoint raiz para verificação de disponibilidade da API."""
     return {"status": "ok", "mensagem": "API de Lista de Tarefas em execução."}

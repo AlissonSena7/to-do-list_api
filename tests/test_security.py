@@ -1,7 +1,8 @@
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import jwt
-from fastapi.testclient import TestClient
+from httpx import AsyncClient
 
 from todo_list_api.auth import create_access_token
 from todo_list_api.core.config import settings
@@ -34,8 +35,8 @@ def test_create_access_token_converte_sub_numerico_para_string() -> None:
     assert decoded["sub"] == "42"
 
 
-def test_token_invalido_retorna_401(client: TestClient) -> None:
-    response = client.get(
+async def test_token_invalido_retorna_401(client: AsyncClient) -> None:
+    response = await client.get(
         "/usuarios/me",
         headers={"Authorization": "Bearer token-invalido"},
     )
@@ -44,9 +45,27 @@ def test_token_invalido_retorna_401(client: TestClient) -> None:
     assert response.headers["www-authenticate"] == "Bearer"
 
 
-def test_token_sem_sub_retorna_401(client: TestClient) -> None:
+async def test_token_expirado_retorna_401(client: AsyncClient, usuario: Usuario) -> None:
+    expirado = jwt.encode(
+        {
+            "sub": usuario.email,
+            "exp": datetime.now(UTC) - timedelta(minutes=1),
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+    response = await client.get(
+        "/usuarios/me",
+        headers={"Authorization": f"Bearer {expirado}"},
+    )
+
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+async def test_token_sem_sub_retorna_401(client: AsyncClient) -> None:
     token_sem_sub = create_access_token({"role": "user"})
-    response = client.get(
+    response = await client.get(
         "/usuarios/me",
         headers={"Authorization": f"Bearer {token_sem_sub}"},
     )
@@ -54,28 +73,28 @@ def test_token_sem_sub_retorna_401(client: TestClient) -> None:
     assert response.status_code == HTTPStatus.UNAUTHORIZED
 
 
-def test_token_com_usuario_inexistente_retorna_401(client: TestClient) -> None:
+async def test_token_com_usuario_inexistente_retorna_401(client: AsyncClient) -> None:
     token_email = create_access_token({"sub": "naoexiste@example.com"})
-    res_email = client.get(
+    res_email = await client.get(
         "/usuarios/me",
         headers={"Authorization": f"Bearer {token_email}"},
     )
     assert res_email.status_code == HTTPStatus.UNAUTHORIZED
 
     token_id = create_access_token({"sub": 9999})
-    res_id = client.get(
+    res_id = await client.get(
         "/usuarios/me",
         headers={"Authorization": f"Bearer {token_id}"},
     )
     assert res_id.status_code == HTTPStatus.UNAUTHORIZED
 
 
-def test_token_com_sub_id_numerico_autentica_usuario(
-    client: TestClient,
+async def test_token_com_sub_id_numerico_autentica_usuario(
+    client: AsyncClient,
     usuario: Usuario,
 ) -> None:
     token_id = create_access_token({"sub": usuario.id})
-    response = client.get(
+    response = await client.get(
         "/usuarios/me",
         headers={"Authorization": f"Bearer {token_id}"},
     )
@@ -85,8 +104,8 @@ def test_token_com_sub_id_numerico_autentica_usuario(
     assert response.json()["email"] == usuario.email
 
 
-def test_openapi_token_url_configurado(client: TestClient) -> None:
-    response = client.get("/openapi.json")
+async def test_openapi_token_url_configurado(client: AsyncClient) -> None:
+    response = await client.get("/openapi.json")
     assert response.status_code == HTTPStatus.OK
 
     schema = response.json()

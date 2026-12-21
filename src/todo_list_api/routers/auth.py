@@ -22,9 +22,9 @@ type OAuth2Form = Annotated[OAuth2PasswordRequestForm, Depends()]
     status_code=HTTPStatus.OK,
     summary="Autenticar usuário e obter token JWT",
 )
-def login_for_access_token(form_data: OAuth2Form, db: SessionDep) -> Token:
+async def login_for_access_token(form_data: OAuth2Form, db: SessionDep) -> Token:
     """Autentica via OAuth2 Password Flow (`username` = e-mail) e retorna JWT Bearer."""
-    usuario = db.scalar(select(Usuario).where(Usuario.email == form_data.username))
+    usuario = await db.scalar(select(Usuario).where(Usuario.email == form_data.username))
 
     if usuario is None or not verify_password(form_data.password, usuario.senha_hash):
         raise HTTPException(
